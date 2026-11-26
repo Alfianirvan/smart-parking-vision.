@@ -25,7 +25,8 @@ Catatan versi gratis Render:
   server tetap aktif selama kamera menyala. Foto pertama setelah tidur bisa butuh ±1 menit.
 - Data di server bisa terhapus saat restart atau deploy ulang. Setelah grid dan label selesai,
   buka tab **Pengaturan → Unduh cadangan data**, lalu upload `grid.json`, `konfig.json`,
-  dan `label.json` ke folder `data/` di GitHub agar dimuat otomatis.
+  `label.json`, dan `kotak.json` ke folder `data/` di GitHub agar dimuat otomatis.
+  Foto yang sudah dilabel juga ikut hilang; label tanpa foto tidak dipakai saat evaluasi/latih.
 
 ## B. Mode lokal (tanpa internet, untuk uji)
 
@@ -34,7 +35,21 @@ Pakai firmware `parkir_esp32cam.ino` yang asli dengan `SERVER_IP` = IP laptop.
 
 ## Fitur web
 - **Pemantauan**: foto hasil deteksi, % penuh dan sisa tempat tiap zona, grafik, riwayat.
+- **Live Kamera**: ±1 gambar per detik, hanya saat halaman dibuka.
 - **Tahap Pengolahan**: gambar hasil tiap tahap beserta babnya.
-- **Atur Grid**: seret di atas foto untuk membuat zona dan sel virtual.
-- **Label & Evaluasi**: label manual dan perhitungan akurasi, precision, recall P0-P4.
-- **Pengaturan**: ambang, D0, kernel morfologi, CLAHE, cadangan data.
+- **Atur Grid**: seret di atas foto (mouse atau jari) untuk membuat zona dan sel virtual.
+- **Label & Evaluasi**: label status sel (acuan P0-P5) dan label kotak motor (untuk melatih YOLO);
+  perhitungan akurasi, precision, recall P0-P5.
+- **Model YOLO**: unduh dataset, unggah model hasil latih.
+- **Pengaturan**: ambang, D0, kernel morfologi, CLAHE, parameter YOLO, cadangan data.
+- Mode terang/gelap (tombol di sidebar).
+
+## YOLO (pembanding P5)
+- Server menjalankan model `model/yolo.onnx` lewat OpenCV DNN (tanpa PyTorch, aman untuk RAM 512 MB Render).
+  Bawaan: YOLOv8n pra-latih COCO, kelas *motorcycle*.
+- Melatih model sendiri: label kotak di web → **Model YOLO → Unduh dataset** → jalankan
+  `training/latih_yolo_colab.ipynb` di Google Colab (GPU gratis) → unggah `best.onnx` di web.
+- Model yang diunggah lewat web ikut hilang saat Render restart. Simpan permanen dengan menaruh
+  `best.onnx` di folder `model/` repositori GitHub dengan nama `yolo.onnx`.
+- Lisensi: model dan pustaka Ultralytics berlisensi AGPL-3.0. Aman untuk tugas kuliah/penelitian;
+  untuk produk komersial tertutup perlu lisensi enterprise Ultralytics.

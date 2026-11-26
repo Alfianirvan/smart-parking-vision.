@@ -8,20 +8,24 @@ Jalankan lokal :  python server.py
 Jalankan cloud :  gunicorn server:app  (lihat render.yaml)
 """
 import csv
+import io
 import json
 import os
+import random
 import socket
 import threading
 import time
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
 import cv2
 import numpy as np
-from flask import Flask, jsonify, request, send_from_directory, abort
+from flask import Flask, jsonify, request, send_from_directory, abort, make_response
 from functools import wraps
 
 import pipeline
+import yolo
 
 BASE = Path(__file__).resolve().parent
 DI_CLOUD = bool(os.environ.get("RENDER"))          # Render mengisi variabel RENDER otomatis
@@ -31,6 +35,8 @@ DATA_DIR = BASE / "data"
 GRID_FILE = DATA_DIR / "grid.json"
 KONFIG_FILE = DATA_DIR / "konfig.json"
 LABEL_FILE = DATA_DIR / "label.json"
+KOTAK_FILE = DATA_DIR / "kotak.json"     # label kotak motor untuk melatih YOLO
+MAKS_MODEL_BYTE = 80_000_000
 LOG_FILE = DATA_DIR / "log_status.csv"
 PORT = int(os.environ.get("PORT", 5000))
 BATAS_ONLINE_DETIK = 90          # ESP32-CAM mengirim tiap 30 detik
@@ -40,9 +46,14 @@ KUNCI_ADMIN = os.environ.get("KUNCI_ADMIN", "")     # kosong = tanpa kunci (mode
 for d in (CAPTURE_DIR, HASIL_DIR, DATA_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
+LIVE_PENONTON_DETIK = 15        # live tetap diminta selama ada penonton dalam 15 detik terakhir
+LIVE_MAKS_BYTE = 300_000         # batas ukuran satu frame live
+
 app = Flask(__name__, static_folder=str(BASE / "web"), static_url_path="")
 kunci = threading.Lock()
 terakhir = {"hasil": None, "kamera_ip": None}   # hasil olah foto terakhir + IP ESP32-CAM
+# Live view: hanya frame terbaru yang disimpan, di memori (tidak ke disk, tidak diolah).
+live = {"frame": None, "penonton": 0.0}         # frame = (jpeg_bytes, waktu_terima)
 
 
 # ---------------- keamanan ----------------
@@ -93,8 +104,9 @@ def daftar_foto():
 
 def bersihkan_foto_lama():
     lbl = baca_json(LABEL_FILE, {})
+    ktk = baca_json(KOTAK_FILE, {})
     for nama in daftar_foto()[MAKS_FOTO:]:
-        if nama not in lbl:
+        if nama not in lbl and nama not in ktk:
             try:
                 (CAPTURE_DIR / nama).unlink()
             except OSError:
@@ -162,6 +174,52 @@ def upload():
     except Exception as e:
         print("Gagal memproses:", e)
         return jsonify(ok=True, file=nama, pesan="Tersimpan, tetapi gagal diproses: " + str(e))
+
+
+# ---------------- live view (seperti CCTV) ----------------
+def live_diminta():
+    return time.time() - live["penonton"] < LIVE_PENONTON_DETIK
+
+
+def teks_perlu():
+    """Balasan teks sederhana agar mudah dibaca ESP32: perlu=1 berarti ada yang menonton."""
+    resp = make_response("perlu=1" if live_diminta() else "perlu=0")
+    resp.headers["Content-Type"] = "text/plain"
+    return resp
+
+
+@app.get("/live/perlu")
+def live_perlu():
+    """Ditanyakan ESP32-CAM secara berkala: perlukah mengirim frame live?"""
+    return teks_perlu()
+
+
+@app.post("/live")
+@perlu_kunci
+def live_terima():
+    """Frame live dari ESP32-CAM. Hanya disimpan di memori, tidak diproses pipeline."""
+    data = request.get_data()
+    if len(data) < 100 or not data.startswith(b"\xff\xd8"):
+        return "Bukan JPEG", 400
+    if len(data) > LIVE_MAKS_BYTE:
+        return "Frame terlalu besar", 413
+    live["frame"] = (data, time.time())
+    return teks_perlu()
+
+
+@app.get("/live.jpg")
+def live_lihat():
+    """Diambil web tiap ~1 detik. Setiap permintaan sekaligus menandai ada penonton."""
+    live["penonton"] = time.time()
+    frame = live["frame"]
+    if not frame:
+        return "", 204
+    data, waktu = frame
+    resp = make_response(data)
+    resp.headers["Content-Type"] = "image/jpeg"
+    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["X-Umur-Frame"] = f"{time.time() - waktu:.1f}"
+    return resp
 
 
 # ---------------- API untuk web ----------------
@@ -242,7 +300,15 @@ def api_konfig_set():
 @app.get("/api/foto")
 def api_foto():
     lbl = baca_json(LABEL_FILE, {})
-    return jsonify([{"file": f, "berlabel": f in lbl} for f in daftar_foto()[:200]])
+    ktk = baca_json(KOTAK_FILE, {})
+    return jsonify([{"file": f, "berlabel": f in lbl, "berkotak": f in ktk} for f in daftar_foto()[:200]])
+
+
+def nama_aman(nama):
+    """Tolak nama file yang mencoba keluar dari folder foto."""
+    if not nama or "/" in nama or "\\" in nama or ".." in nama or not nama.endswith(".jpg"):
+        abort(400)
+    return nama
 
 
 @app.post("/api/proses/<nama>")
@@ -284,14 +350,160 @@ def api_evaluasi():
     lbl = baca_json(LABEL_FILE, {})
     g = grid()
     n_sel = len(pipeline.daftar_sel(g))
-    data = []
+    data, nama_data = [], []
     for nama, label in lbl.items():
         img = cv2.imread(str(CAPTURE_DIR / nama))
         if img is not None and len(label) == n_sel:
             data.append((img, g, label))
+            nama_data.append(nama)
     if not data:
         return jsonify(ok=False, pesan="Belum ada foto berlabel yang cocok dengan grid saat ini.")
-    return jsonify(ok=True, jumlah_foto=len(data), hasil=pipeline.evaluasi(data, konfig()))
+    k = konfig()
+    hasil = pipeline.evaluasi(data, k)
+    pesan_yolo = None
+    if yolo.MODEL_FILE.exists():
+        try:
+            hasil["P5"] = evaluasi_yolo(data, nama_data, k)
+        except Exception as e:
+            pesan_yolo = "P5 (YOLO) gagal dijalankan: " + str(e)[:200]
+    else:
+        pesan_yolo = "P5 (YOLO) dilewati: model belum ada. Lihat tab Model YOLO."
+    return jsonify(ok=True, jumlah_foto=len(data), hasil=hasil, pesan_yolo=pesan_yolo, yolo=yolo.info())
+
+
+def evaluasi_yolo(data, nama_data, k):
+    """Skenario P5: sel terisi jika cukup luas tertutup kotak motor hasil YOLO."""
+    rasio, benar = [], []
+    for (img, g, label), nama in zip(data, nama_data):
+        h, w = img.shape[:2]
+        sel = pipeline.daftar_sel(pipeline.skala_grid(g, w, h))
+        kotak = yolo.deteksi_cache(nama, img, float(k["yolo_conf"]))
+        rasio += yolo.cakupan_sel(sel, kotak, w, h, float(k["margin"]))
+        benar += [int(y) for y in label]
+    return pipeline.metrik_ambang(rasio, benar, k["ambang_yolo"], np.arange(0.05, 0.96, 0.05))
+
+
+# ---------------- YOLO: label kotak, dataset, model ----------------
+@app.get("/api/yolo/info")
+def api_yolo_info():
+    ktk = baca_json(KOTAK_FILE, {})
+    return jsonify(**yolo.info(), foto_berkotak=len(ktk),
+                   jumlah_kotak=sum(len(v) for v in ktk.values()))
+
+
+@app.get("/api/yolo/prediksi/<nama>")
+def api_yolo_prediksi(nama):
+    """Kotak motor dari YOLO untuk mengisi otomatis label kotak (tetap dikoreksi manual)."""
+    nama = nama_aman(nama)
+    img = cv2.imread(str(CAPTURE_DIR / nama))
+    if img is None:
+        abort(404)
+    if not yolo.MODEL_FILE.exists():
+        return jsonify(ok=False, pesan="Model YOLO belum ada, kotak harus digambar manual.", kotak=[])
+    try:
+        kotak = yolo.deteksi_cache(nama, img, float(konfig()["yolo_conf"]))
+    except Exception as e:
+        return jsonify(ok=False, pesan="YOLO gagal: " + str(e)[:200], kotak=[])
+    return jsonify(ok=True, kotak=[b[:4] for b in kotak], skor=[b[4] for b in kotak])
+
+
+@app.get("/api/kotak/<nama>")
+def api_kotak_get(nama):
+    return jsonify(baca_json(KOTAK_FILE, {}).get(nama_aman(nama)))
+
+
+@app.post("/api/kotak")
+@perlu_kunci
+def api_kotak_set():
+    isi = request.get_json(force=True) or {}
+    nama = nama_aman(isi.get("file", ""))
+    if not (CAPTURE_DIR / nama).exists():
+        return jsonify(ok=False, pesan="Foto tidak ditemukan"), 404
+    try:
+        kotak = [[round(float(v), 1) for v in b[:4]] for b in isi.get("kotak", []) if len(b) >= 4]
+    except (TypeError, ValueError):
+        return jsonify(ok=False, pesan="Format kotak salah"), 400
+    kotak = [b for b in kotak if b[2] >= 2 and b[3] >= 2]
+    with kunci:
+        ktk = baca_json(KOTAK_FILE, {})
+        ktk[nama] = kotak          # list kosong = foto tanpa motor (tetap berguna untuk latihan)
+        tulis_json(KOTAK_FILE, ktk)
+    return jsonify(ok=True, foto_berkotak=len(ktk))
+
+
+@app.delete("/api/kotak/<nama>")
+@perlu_kunci
+def api_kotak_hapus(nama):
+    nama = nama_aman(nama)
+    with kunci:
+        ktk = baca_json(KOTAK_FILE, {})
+        ktk.pop(nama, None)
+        tulis_json(KOTAK_FILE, ktk)
+    return jsonify(ok=True, foto_berkotak=len(ktk))
+
+
+@app.get("/api/yolo/dataset.zip")
+@perlu_kunci
+def api_yolo_dataset():
+    """Dataset format YOLO (images/labels train-val + data.yaml) untuk dilatih di Google Colab."""
+    ktk = baca_json(KOTAK_FILE, {})
+    foto = sorted(n for n in ktk if (CAPTURE_DIR / n).exists())
+    if len(foto) < 2:
+        return jsonify(ok=False, pesan="Minimal 2 foto berlabel kotak untuk membuat dataset."), 400
+    acak = random.Random(42)
+    acak.shuffle(foto)
+    n_val = max(1, round(len(foto) * 0.2))
+    bagian = {"val": foto[:n_val], "train": foto[n_val:]}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for split, daftar in bagian.items():
+            for nama in daftar:
+                data = (CAPTURE_DIR / nama).read_bytes()
+                img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+                if img is None:
+                    continue
+                h, w = img.shape[:2]
+                baris = []
+                for x, y, bw, bh in ktk[nama]:
+                    cx, cy = (x + bw / 2) / w, (y + bh / 2) / h
+                    baris.append(f"0 {min(max(cx, 0), 1):.6f} {min(max(cy, 0), 1):.6f} "
+                                 f"{min(bw / w, 1):.6f} {min(bh / h, 1):.6f}")
+                z.writestr(f"dataset/images/{split}/{nama}", data)
+                z.writestr(f"dataset/labels/{split}/{nama[:-4]}.txt", "\n".join(baris))
+        z.writestr("dataset/data.yaml", "path: dataset\ntrain: images/train\nval: images/val\nnames:\n  0: motor\n")
+        z.writestr("dataset/README.txt",
+                   f"Dataset Smart Parking Vision - {len(foto)} foto ({len(bagian['train'])} train, {len(bagian['val'])} val), "
+                   f"{sum(len(ktk[n]) for n in foto)} kotak motor.\nUpload zip ini di notebook Google Colab (training/latih_yolo_colab.ipynb).\n")
+    buf.seek(0)
+    resp = make_response(buf.read())
+    resp.headers["Content-Type"] = "application/zip"
+    resp.headers["Content-Disposition"] = f"attachment; filename=dataset_parkir_{datetime.now():%Y%m%d_%H%M}.zip"
+    return resp
+
+
+@app.post("/api/yolo/model")
+@perlu_kunci
+def api_yolo_model_upload():
+    """Upload model hasil latih (best.onnx dari Colab). Diuji dulu sebelum menggantikan model lama."""
+    f = next(iter(request.files.values()), None)
+    data = f.read(MAKS_MODEL_BYTE + 1) if f else b""
+    if len(data) < 1000:
+        return jsonify(ok=False, pesan="File model kosong"), 400
+    if len(data) > MAKS_MODEL_BYTE:
+        return jsonify(ok=False, pesan="File model terlalu besar (maks 80 MB). Pakai varian yolov8n/yolo11n."), 413
+    try:
+        info = yolo.simpan_model(data, f.filename or "")
+    except ValueError as e:
+        return jsonify(ok=False, pesan=str(e)), 400
+    return jsonify(ok=True, **info)
+
+
+@app.get("/api/yolo/model")
+def api_yolo_model_unduh():
+    """Unduh model aktif, untuk disimpan permanen di folder model/ repositori GitHub."""
+    if not yolo.MODEL_FILE.exists():
+        abort(404)
+    return send_from_directory(yolo.MODEL_DIR, yolo.MODEL_FILE.name, as_attachment=True)
 
 
 @app.get("/api/info")
@@ -302,7 +514,7 @@ def api_info():
 @app.get("/api/ekspor")
 def api_ekspor():
     """Unduh grid, konfigurasi, dan label agar bisa disimpan permanen di folder data/ repo."""
-    return jsonify(grid=grid(), konfig=konfig(), label=baca_json(LABEL_FILE, {}))
+    return jsonify(grid=grid(), konfig=konfig(), label=baca_json(LABEL_FILE, {}), kotak=baca_json(KOTAK_FILE, {}))
 
 
 @app.get("/foto/<path:nama>")

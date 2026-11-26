@@ -21,6 +21,8 @@ KONFIG_BAWAAN = {
     "kernel_close": 15,    # ukuran structuring element closing
     "ambang": 0.25,        # rasio piksel tepi minimal agar sel dianggap terisi
     "margin": 0.08,        # bagian tepi sel yang diabaikan (supaya tidak ikut sel tetangga)
+    "yolo_conf": 0.25,     # P5: skor minimal kotak YOLO agar dihitung sebagai motor
+    "ambang_yolo": 0.30,   # P5: sel terisi jika bagian sel yang tertutup kotak motor di atas nilai ini
 }
 
 # Skenario pengujian P0-P4 (tahap mana yang aktif)
@@ -154,6 +156,33 @@ def gambar_hasil(img, hasil):
     return out
 
 
+def metrik_ambang(rasio, benar, ambang_kini, rentang=None):
+    """
+    Hitung akurasi/precision/recall pada ambang saat ini, lalu sapu ambang untuk
+    mencari yang terbaik. Dipakai bersama oleh P0-P4 (rasio tepi) dan P5 (cakupan kotak YOLO).
+    """
+    rasio = np.asarray(rasio, dtype=float); benar = np.asarray(benar, dtype=int)
+
+    def metrik(th):
+        pred = (rasio > th).astype(int)
+        tp = int(((pred == 1) & (benar == 1)).sum()); tn = int(((pred == 0) & (benar == 0)).sum())
+        fp = int(((pred == 1) & (benar == 0)).sum()); fn = int(((pred == 0) & (benar == 1)).sum())
+        n = len(benar) or 1
+        return {"akurasi": round((tp + tn) / n * 100, 1),
+                "precision": round(tp / (tp + fp) * 100, 1) if tp + fp else 0.0,
+                "recall": round(tp / (tp + fn) * 100, 1) if tp + fn else 0.0,
+                "tp": tp, "tn": tn, "fp": fp, "fn": fn}
+
+    kini = metrik(float(ambang_kini))
+    terbaik_th, terbaik = float(ambang_kini), kini
+    for th in (rentang if rentang is not None else np.arange(0.01, 0.61, 0.01)):
+        m = metrik(th)
+        if m["akurasi"] > terbaik["akurasi"]:
+            terbaik_th, terbaik = round(float(th), 2), m
+    return {"jumlah_sel": int(len(benar)), "ambang_kini": kini,
+            "ambang_terbaik": terbaik_th, "terbaik": terbaik}
+
+
 def evaluasi(foto_label, cfg):
     """
     foto_label: list of (img, grid, label_list[0/1 per sel]).
@@ -168,24 +197,5 @@ def evaluasi(foto_label, cfg):
             for s, y in zip(r["sel"], label):
                 rasio.append(s["rasio"])
                 benar.append(int(y))
-        rasio = np.array(rasio); benar = np.array(benar)
-
-        def metrik(th):
-            pred = (rasio > th).astype(int)
-            tp = int(((pred == 1) & (benar == 1)).sum()); tn = int(((pred == 0) & (benar == 0)).sum())
-            fp = int(((pred == 1) & (benar == 0)).sum()); fn = int(((pred == 0) & (benar == 1)).sum())
-            n = len(benar) or 1
-            return {"akurasi": round((tp + tn) / n * 100, 1),
-                    "precision": round(tp / (tp + fp) * 100, 1) if tp + fp else 0.0,
-                    "recall": round(tp / (tp + fn) * 100, 1) if tp + fn else 0.0,
-                    "tp": tp, "tn": tn, "fp": fp, "fn": fn}
-
-        kini = metrik(float(cfg["ambang"]))
-        terbaik_th, terbaik = float(cfg["ambang"]), kini
-        for th in np.arange(0.01, 0.61, 0.01):
-            m = metrik(th)
-            if m["akurasi"] > terbaik["akurasi"]:
-                terbaik_th, terbaik = round(float(th), 2), m
-        hasil[kode] = {"jumlah_sel": int(len(benar)), "ambang_kini": kini,
-                       "ambang_terbaik": terbaik_th, "terbaik": terbaik}
+        hasil[kode] = metrik_ambang(rasio, benar, cfg["ambang"])
     return hasil
