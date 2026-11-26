@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: smart-parking-vision
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn server:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: TZ
+        value: Asia/Jakarta
+      - key: KUNCI_ADMIN
+        sync: false

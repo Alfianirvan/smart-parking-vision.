@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Parking Vision</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--krem:#FFFBF3;--coklat:#4B2A0B;--coklat2:#6b4520;--biru:#7FA5C8;--biru-tua:#4f7aa3;--kuning:#F7F0A8;
+        --garis:#e8dfcf;--muted:#7a6650;--hijau:#3f9a4a;--hijau-bg:#e3f2df;--merah:#c8442d;--merah-bg:#f8dcd5}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"DM Sans",Segoe UI,Arial,sans-serif;background:var(--krem);color:var(--coklat)}
+  .strip{height:14px;background:repeating-linear-gradient(90deg,#c9dbec 0 46px,transparent 46px 70px)}
+  header{max-width:1200px;margin:0 auto;padding:18px 20px 6px;display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+  .judul{background:var(--kuning);border-left:6px solid var(--biru);padding:6px 16px}
+  .judul h1{margin:0;font-size:24px;letter-spacing:.03em}
+  .sub{background:var(--coklat);color:#fff;font-weight:600;font-size:14px;padding:6px 14px;margin-top:4px;display:inline-block}
+  .kanan{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .pill{font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;background:#fff;border:1px solid var(--garis);display:flex;gap:7px;align-items:center}
+  .dot{width:9px;height:9px;border-radius:50%;background:#bbb}.dot.on{background:var(--hijau)}.dot.off{background:var(--merah)}
+  nav{max-width:1200px;margin:10px auto 0;padding:0 20px;display:flex;gap:4px;flex-wrap:wrap}
+  nav button{font:inherit;font-weight:600;font-size:14px;border:1px solid var(--garis);border-bottom:none;background:#f6efe2;color:var(--muted);padding:9px 16px;border-radius:8px 8px 0 0;cursor:pointer}
+  nav button.aktif{background:#fff;color:var(--coklat)}
+  main{max-width:1200px;margin:0 auto;padding:0 20px 40px}
+  .panel{display:none;background:#fff;border:1px solid var(--garis);border-radius:0 10px 10px 10px;padding:20px}
+  .panel.aktif{display:block}
+  .kepala{display:inline-block;background:var(--biru);color:#fff;font-weight:700;font-size:15px;padding:6px 14px;margin:0 0 12px}
+  .banner{background:var(--kuning);border:1px solid #e6dc7d;padding:10px 14px;border-radius:6px;margin-bottom:14px;font-size:14px;display:none}
+  .dua{display:grid;grid-template-columns:1.55fr 1fr;gap:20px}
+  img.foto{width:100%;border:3px solid var(--coklat);display:block;background:#222;min-height:200px}
+  .meta{font-size:13px;color:var(--muted);margin-top:6px}
+  .zona{border:2px solid var(--coklat);border-radius:8px;padding:12px 14px;margin-bottom:12px}
+  .zona .atas{display:flex;justify-content:space-between;align-items:baseline}
+  .zona b{font-size:18px}.zona .pct{font-size:30px;font-weight:700}
+  .bar{height:12px;background:#efe7d8;border-radius:6px;overflow:hidden;margin:6px 0}
+  .bar div{height:100%}
+  .total{background:var(--coklat);color:#fff;border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+  .total span{font-size:13px;opacity:.85}.total b{font-size:26px}
+  .grid-tahap{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .grid-tahap figure{margin:0}.grid-tahap img{width:100%;border:2px solid var(--coklat);display:block;background:#222}
+  figcaption{font-size:13px;font-weight:600;margin-top:5px}
+  figcaption span{font-weight:400;color:var(--muted)}
+  canvas{width:100%;border:3px solid var(--coklat);display:block;cursor:crosshair;background:#222}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  th,td{border-bottom:1px solid var(--garis);padding:7px 6px;text-align:left}
+  th{font-size:12px;color:var(--muted)}
+  input,select{font:inherit;padding:6px 8px;border:1px solid #d6c9b2;border-radius:6px;background:#fff;color:var(--coklat)}
+  input[type=number]{width:80px}
+  .btn{font:inherit;font-weight:600;border:none;border-radius:6px;padding:9px 14px;cursor:pointer;background:var(--coklat);color:#fff}
+  .btn.biru{background:var(--biru-tua)}.btn.garis{background:#fff;color:var(--coklat);border:1px solid var(--coklat)}
+  .btn:disabled{opacity:.5;cursor:default}
+  .baris{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+  .kecil{font-size:13px;color:var(--muted)}
+  .form{display:grid;grid-template-columns:220px 120px 1fr;gap:10px 14px;align-items:center;max-width:820px}
+  .terbaik{background:var(--hijau-bg)}
+  @media (max-width:900px){.dua{grid-template-columns:1fr}.grid-tahap{grid-template-columns:1fr 1fr}.form{grid-template-columns:1fr 100px}}
+</style>
+</head>
+<body>
+<div class="strip"></div>
+<header>
+  <div>
+    <div class="judul"><h1>SMART PARKING VISION</h1></div>
+    <div class="sub">Pemantau Kepadatan Parkiran Motor dari Foto Otomatis ESP32-CAM</div>
+  </div>
+  <div class="kanan">
+    <span class="pill"><span class="dot" id="dotKam"></span><span id="teksKam">Memuat...</span></span>
+    <a class="btn garis" id="linkLive" target="_blank" style="padding:6px 12px;text-decoration:none;display:none">Live kamera</a>
+    <label class="btn garis" style="padding:6px 12px">Unggah foto uji<input type="file" accept="image/jpeg" id="unggah" hidden></label>
+  </div>
+</header>
+
+<nav>
+  <button data-tab="pantau" class="aktif">Pemantauan</button>
+  <button data-tab="tahap">Tahap Pengolahan</button>
+  <button data-tab="grid">Atur Grid</button>
+  <button data-tab="label">Label &amp; Evaluasi</button>
+  <button data-tab="atur">Pengaturan</button>
+</nav>
+
+<main>
+  <!-- PEMANTAUAN -->
+  <section class="panel aktif" id="pantau">
+    <div class="banner" id="bannerGrid">Grid zona belum diatur. Buka tab <b>Atur Grid</b> untuk menandai area parkir pada foto.</div>
+    <div class="dua">
+      <div>
+        <div class="kepala">Hasil deteksi terakhir</div>
+        <img class="foto" id="fotoHasil" alt="Foto hasil deteksi">
+        <div class="meta" id="metaFoto">-</div>
+      </div>
+      <div>
+        <div class="kepala">Kepadatan per zona</div>
+        <div id="kartuZona"></div>
+        <div class="total"><div><span>Perkiraan sisa tempat</span><br><b id="sisaTotal">-</b></div><div style="text-align:right"><span>Terisi</span><br><b id="pctTotal">-</b></div></div>
+      </div>
+    </div>
+    <div style="margin-top:20px">
+      <div class="kepala">Kepadatan hari ini</div>
+      <div id="grafik" class="kecil">Belum ada riwayat.</div>
+    </div>
+    <div style="margin-top:18px">
+      <div class="kepala">Riwayat terbaru</div>
+      <table><thead><tr><th>Waktu</th><th>Foto</th><th>Kepadatan per zona</th><th>Total terisi</th></tr></thead><tbody id="tabelRiwayat"></tbody></table>
+    </div>
+  </section>
+
+  <!-- TAHAP -->
+  <section class="panel" id="tahap">
+    <div class="kepala">Hasil tiap tahap pengolahan citra (foto terakhir)</div>
+    <div class="grid-tahap">
+      <figure><img id="tAsli" alt="Foto asli"><figcaption>0. Foto asli <span>ESP32-CAM</span></figcaption></figure>
+      <figure><img data-t="gray" alt="Grayscale"><figcaption>1. Grayscale <span>Bab 2</span></figcaption></figure>
+      <figure><img data-t="clahe" alt="CLAHE"><figcaption>2. Equalization lokal (CLAHE) <span>Bab 3</span></figcaption></figure>
+      <figure><img data-t="gauss" alt="Gaussian"><figcaption>3. Gaussian low-pass (FFT) <span>Bab 4</span></figcaption></figure>
+      <figure><img data-t="sobel" alt="Sobel"><figcaption>4. Deteksi tepi Sobel + Otsu <span>Bab 10</span></figcaption></figure>
+      <figure><img data-t="morf" alt="Morfologi"><figcaption>5. Opening lalu closing <span>Bab 9</span></figcaption></figure>
+    </div>
+  </section>
+
+  <!-- GRID -->
+  <section class="panel" id="grid">
+    <div class="kepala">Atur zona dan grid virtual</div>
+    <p class="kecil" style="margin-top:0">Seret di atas foto untuk menggambar satu zona. Atur jumlah baris dan kolom sel, kira-kira satu sel seukuran satu motor. Lakukan sekali saja selama posisi kamera tidak berubah.</p>
+    <canvas id="kanvasGrid"></canvas>
+    <table style="margin-top:12px"><thead><tr><th>Zona</th><th>Baris</th><th>Kolom</th><th>Jumlah sel</th><th></th></tr></thead><tbody id="tabelZona"></tbody></table>
+    <div class="baris"><button class="btn" id="simpanGrid">Simpan grid</button><button class="btn garis" id="hapusGrid">Hapus semua zona</button><span class="kecil" id="pesanGrid"></span></div>
+  </section>
+
+  <!-- LABEL & EVALUASI -->
+  <section class="panel" id="label">
+    <div class="kepala">Label manual (acuan kebenaran)</div>
+    <div class="baris">
+      <select id="pilihFoto" style="max-width:360px"></select>
+      <button class="btn garis" id="semuaKosong">Semua kosong</button>
+      <button class="btn" id="simpanLabel">Simpan label</button>
+      <span class="kecil" id="pesanLabel"></span>
+    </div>
+    <p class="kecil" style="margin-top:0">Klik sel untuk mengubah status: <b style="color:var(--merah)">merah = terisi</b>, <b style="color:var(--hijau)">hijau = kosong</b>. Label awal diisi dari prediksi sistem, jadi cukup perbaiki yang salah.</p>
+    <canvas id="kanvasLabel"></canvas>
+    <div style="margin-top:20px">
+      <div class="kepala">Evaluasi skenario P0–P4</div>
+      <div class="baris"><button class="btn biru" id="hitungEval">Hitung evaluasi</button><span class="kecil" id="pesanEval"></span></div>
+      <table><thead><tr><th>Skenario</th><th>Tahap aktif</th><th>Akurasi (ambang saat ini)</th><th>Precision</th><th>Recall</th><th>Ambang terbaik</th><th>Akurasi terbaik</th></tr></thead><tbody id="tabelEval"></tbody></table>
+    </div>
+  </section>
+
+  <!-- PENGATURAN -->
+  <section class="panel" id="atur">
+    <div class="kepala">Parameter pengolahan citra</div>
+    <div class="form" id="formKonfig"></div>
+    <div class="baris"><button class="btn" id="simpanKonfig">Simpan dan proses ulang foto terakhir</button><span class="kecil" id="pesanKonfig"></span></div>
+    <div style="margin-top:22px">
+      <div class="kepala">Uji dengan foto lama</div>
+      <div class="baris"><select id="pilihFotoLama" style="max-width:360px"></select><button class="btn garis" id="prosesLama">Tampilkan di Pemantauan</button></div>
+    </div>
+    <div style="margin-top:22px">
+      <div class="kepala">Cadangan data</div>
+      <p class="kecil" style="margin-top:0">Server gratis di cloud bisa menghapus data saat restart. Unduh cadangan grid, pengaturan, dan label, lalu simpan sebagai file di folder <b>data/</b> repositori GitHub agar dimuat otomatis.</p>
+      <div class="baris"><button class="btn garis" id="unduhData">Unduh cadangan data</button></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const ambilKunci = () => { try { return localStorage.getItem("spv_kunci") || ""; } catch(e){ return window._kunci || ""; } };
+const simpanKunci = k => { try { localStorage.setItem("spv_kunci", k); } catch(e){ window._kunci = k; } };
+async function api(url, opt = {}, coba = true){
+  const o = { ...opt, headers:{ ...(opt.headers || {}), "X-Api-Key": ambilKunci() } };
+  const r = await fetch(url, o);
+  if (r.status === 401 && coba) {
+    const k = prompt("Masukkan kunci admin untuk mengubah data:");
+    if (k) { simpanKunci(k.trim()); return api(url, opt, false); }
+  }
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+const kirimJSON = (url, isi) => api(url, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(isi) });
+let status = null, gridData = { zona: [] }, versiTampil = null;
+
+// ---------- tab ----------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("aktif", x === b));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("aktif", p.id === b.dataset.tab));
+  if (b.dataset.tab === "grid") muatGrid();
+  if (b.dataset.tab === "label") muatDaftarFoto();
+  if (b.dataset.tab === "atur") { muatKonfig(); muatDaftarFoto(); }
+});
+
+// ---------- pemantauan ----------
+function warnaPersen(p){ return p >= 90 ? "var(--merah)" : p >= 70 ? "#c99a06" : "var(--hijau)"; }
+async function perbarui(){
+  try { status = await api("/api/status"); } catch(e){ $("teksKam").textContent = "Server tidak terhubung"; $("dotKam").className = "dot off"; return; }
+  const on = status.kamera_online;
+  $("dotKam").className = "dot " + (on ? "on" : "off");
+  $("teksKam").textContent = on ? "Kamera online" : (status.jumlah_foto ? "Kamera offline" : "Belum ada foto");
+  if (status.kamera_ip) { $("linkLive").href = "http://" + status.kamera_ip + "/"; $("linkLive").style.display = "inline-block"; }
+  const h = status.hasil;
+  $("bannerGrid").style.display = h && !h.grid_ada ? "block" : "none";
+  if (!h) { $("metaFoto").textContent = "Menunggu foto pertama dari ESP32-CAM..."; return; }
+  if (versiTampil !== h.versi) {
+    versiTampil = h.versi;
+    $("fotoHasil").src = "/hasil/hasil_terakhir.jpg?v=" + h.versi;
+    document.querySelectorAll("img[data-t]").forEach(i => i.src = `/hasil/tahap_${i.dataset.t}.jpg?v=${h.versi}`);
+    $("tAsli").src = "/foto/" + h.file;
+    muatRiwayat();
+  }
+  const umur = status.umur_foto_detik;
+  $("metaFoto").textContent = `${new Date(h.waktu).toLocaleString("id-ID")} · ${h.file}` + (umur != null ? ` · ${Math.round(umur)} detik lalu` : "");
+  $("kartuZona").innerHTML = h.zona.length ? h.zona.map(z => `
+    <div class="zona"><div class="atas"><b>Zona ${z.nama}</b><span class="pct" style="color:${warnaPersen(z.persen)}">${z.persen}%</span></div>
+    <div class="bar"><div style="width:${z.persen}%;background:${warnaPersen(z.persen)}"></div></div>
+    <div class="kecil">${z.terisi} dari ${z.total} sel terisi · perkiraan sisa <b>±${z.sisa} motor</b></div></div>`).join("")
+    : '<p class="kecil">Belum ada zona.</p>';
+  const tot = h.zona.reduce((a,z)=>a+z.total,0), isi = h.zona.reduce((a,z)=>a+z.terisi,0);
+  $("sisaTotal").textContent = tot ? `±${tot-isi} motor` : "-";
+  $("pctTotal").textContent = tot ? Math.round(isi/tot*100) + "%" : "-";
+}
+
+async function muatRiwayat(){
+  const { data } = await api("/api/riwayat?jam=24");
+  const awal = new Date(); awal.setHours(0,0,0,0);
+  const hari = data.filter(d => new Date(d.waktu) >= awal);
+  gambarGrafik(hari);
+  $("tabelRiwayat").innerHTML = data.slice(-10).reverse().map(d => `<tr><td>${new Date(d.waktu).toLocaleTimeString("id-ID")}</td><td class="kecil">${d.file}</td>
+    <td>${Object.entries(d.zona).map(([k,v]) => `${k}: ${v}%`).join(" · ")}</td><td>${d.persen}%</td></tr>`).join("")
+    || '<tr><td colspan="4" class="kecil">Belum ada riwayat.</td></tr>';
+}
+
+function gambarGrafik(data){
+  if (data.length < 2) { $("grafik").innerHTML = "Grafik muncul setelah ada minimal dua foto hari ini."; return; }
+  const W = 1100, H = 260, L = 44, R = 90, T = 14, B = 30;
+  const t = data.map(d => new Date(d.waktu).getTime()), x0 = Math.min(...t), x1 = Math.max(...t, x0 + 600e3);
+  const X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = p => T + (1 - p/100) * (H - T - B);
+  const zonaNama = [...new Set(data.flatMap(d => Object.keys(d.zona)))];
+  const warna = ["#4B2A0B", "#4f7aa3", "#c8442d", "#3f9a4a", "#c99a06", "#7a4fa3"];
+  let svg = "";
+  for (let p = 0; p <= 100; p += 25) svg += `<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="#efe7d8"/><text x="${L-8}" y="${Y(p)+4}" font-size="12" text-anchor="end" fill="#7a6650">${p}%</text>`;
+  const langkah = Math.max(1, Math.ceil((x1 - x0) / 3600e3 / 8));
+  const jam0 = new Date(x0); jam0.setMinutes(0,0,0);
+  for (let j = jam0.getTime() + 3600e3; j < x1; j += langkah * 3600e3)
+    svg += `<text x="${X(j)}" y="${H-8}" font-size="12" text-anchor="middle" fill="#7a6650">${String(new Date(j).getHours()).padStart(2,"0")}:00</text>`;
+  zonaNama.forEach((z, i) => {
+    const titik = data.filter(d => z in d.zona).map(d => [X(new Date(d.waktu).getTime()), Y(d.zona[z])]);
+    if (!titik.length) return;
+    svg += `<polyline fill="none" stroke="${warna[i % warna.length]}" stroke-width="2.4" points="${titik.map(p => p.join(",")).join(" ")}"/>`;
+    const akhir = titik[titik.length - 1];
+    svg += `<circle cx="${akhir[0]}" cy="${akhir[1]}" r="4" fill="${warna[i % warna.length]}"/><text x="${akhir[0]+8}" y="${akhir[1]+4}" font-size="13" font-weight="600" fill="${warna[i % warna.length]}">Zona ${z}</text>`;
+  });
+  $("grafik").innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Grafik kepadatan per zona hari ini">${svg}</svg>`;
+}
+
+$("unggah").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const fd = new FormData(); fd.append("foto", f);
+  try { await api("/upload", { method:"POST", body:fd }); } catch(err){ alert("Gagal mengunggah: " + err.message); }
+  e.target.value = ""; versiTampil = null; perbarui();
+};
+
+// ---------- atur grid ----------
+const kg = $("kanvasGrid"), cg = kg.getContext("2d"); const imgGrid = new Image();
+let seret = null;
+async function muatGrid(){
+  gridData = await api("/api/grid");
+  if (!status || !status.hasil) { $("pesanGrid").textContent = "Belum ada foto. Kirim foto dari ESP32-CAM atau unggah foto uji dulu."; return; }
+  imgGrid.onload = () => { kg.width = imgGrid.naturalWidth; kg.height = imgGrid.naturalHeight; gambarKanvasGrid(); };
+  imgGrid.src = "/foto/" + status.hasil.file;
+  tabelZona();
+}
+function posisi(ev, kanvas){ const r = kanvas.getBoundingClientRect(); return [ (ev.clientX - r.left) * kanvas.width / r.width, (ev.clientY - r.top) * kanvas.height / r.height ]; }
+function gambarSel(ctx, z, warnaFn){
+  const b = z.baris, k = z.kolom, cw = z.w / k, ch = z.h / b;
+  for (let r = 0; r < b; r++) for (let c = 0; c < k; c++) {
+    const w = warnaFn ? warnaFn(r, c) : null;
+    if (w) { ctx.fillStyle = w; ctx.fillRect(z.x + c*cw, z.y + r*ch, cw, ch); }
+    ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 1; ctx.strokeRect(z.x + c*cw, z.y + r*ch, cw, ch);
+  }
+  ctx.strokeStyle = "#F7F0A8"; ctx.lineWidth = 3; ctx.strokeRect(z.x, z.y, z.w, z.h);
+  ctx.fillStyle = "#4B2A0B"; ctx.fillRect(z.x, z.y - 22, 78, 22); ctx.fillStyle = "#fff"; ctx.font = "bold 14px DM Sans, sans-serif"; ctx.fillText("Zona " + z.nama, z.x + 6, z.y - 6);
+}
+function gambarKanvasGrid(){
+  cg.drawImage(imgGrid, 0, 0);
+  gridData.zona.forEach(z => gambarSel(cg, z));
+  if (seret && seret.akhir) { const [a,b] = seret.awal, [c,d] = seret.akhir; cg.strokeStyle = "#F7F0A8"; cg.setLineDash([6,4]); cg.lineWidth = 2; cg.strokeRect(a, b, c-a, d-b); cg.setLineDash([]); }
+}
+kg.onmousedown = e => { seret = { awal: posisi(e, kg) }; };
+kg.onmousemove = e => { if (seret) { seret.akhir = posisi(e, kg); gambarKanvasGrid(); } };
+kg.onmouseup = e => {
+  if (!seret) return; const [a,b] = seret.awal, [c,d] = posisi(e, kg); seret = null;
+  const x = Math.min(a,c), y = Math.min(b,d), w = Math.abs(c-a), h = Math.abs(d-b);
+  if (w < 20 || h < 20) { gambarKanvasGrid(); return; }
+  const nama = String.fromCharCode(65 + gridData.zona.length);
+  gridData.zona.push({ nama, x:Math.round(x), y:Math.round(y), w:Math.round(w), h:Math.round(h), baris:2, kolom:Math.max(1, Math.round(w / 70)) });
+  tabelZona(); gambarKanvasGrid();
+};
+function tabelZona(){
+  $("tabelZona").innerHTML = gridData.zona.map((z,i) => `<tr><td><input value="${z.nama}" data-i="${i}" data-k="nama" style="width:60px"></td>
+    <td><input type="number" min="1" max="20" value="${z.baris}" data-i="${i}" data-k="baris"></td>
+    <td><input type="number" min="1" max="40" value="${z.kolom}" data-i="${i}" data-k="kolom"></td>
+    <td>${z.baris*z.kolom}</td><td><button class="btn garis" data-hapus="${i}" style="padding:4px 10px">Hapus</button></td></tr>`).join("")
+    || '<tr><td colspan="5" class="kecil">Belum ada zona. Seret di atas foto untuk membuat zona.</td></tr>';
+  $("tabelZona").querySelectorAll("input").forEach(inp => inp.onchange = () => {
+    const z = gridData.zona[inp.dataset.i]; z[inp.dataset.k] = inp.dataset.k === "nama" ? inp.value.trim() || z.nama : Math.max(1, parseInt(inp.value) || 1);
+    tabelZona(); gambarKanvasGrid();
+  });
+  $("tabelZona").querySelectorAll("[data-hapus]").forEach(b => b.onclick = () => { gridData.zona.splice(b.dataset.hapus, 1); tabelZona(); gambarKanvasGrid(); });
+}
+$("simpanGrid").onclick = async () => {
+  gridData.lebar = kg.width; gridData.tinggi = kg.height;
+  await kirimJSON("/api/grid", gridData); $("pesanGrid").textContent = "Grid tersimpan. Foto terakhir sudah diproses ulang."; versiTampil = null; perbarui();
+};
+$("hapusGrid").onclick = () => { if (confirm("Hapus semua zona?")) { gridData.zona = []; tabelZona(); gambarKanvasGrid(); } };
+
+// ---------- label & evaluasi ----------
+const kl = $("kanvasLabel"), cl = kl.getContext("2d"); const imgLabel = new Image();
+let labelSel = [], fotoLabel = null;
+async function muatDaftarFoto(){
+  const daftar = await api("/api/foto");
+  const opsi = daftar.map(f => `<option value="${f.file}">${f.berlabel ? "✓ " : ""}${f.file}</option>`).join("");
+  const pilihanLama = $("pilihFoto").value;
+  $("pilihFoto").innerHTML = opsi; $("pilihFotoLama").innerHTML = opsi;
+  if (pilihanLama) $("pilihFoto").value = pilihanLama;
+  if ($("label").classList.contains("aktif") && daftar.length) muatLabel($("pilihFoto").value);
+}
+$("pilihFoto").onchange = e => muatLabel(e.target.value);
+async function muatLabel(nama){
+  fotoLabel = nama; gridData = await api("/api/grid");
+  if (!gridData.zona.length) { $("pesanLabel").textContent = "Atur grid dulu."; return; }
+  const ada = await api("/api/label/" + encodeURIComponent(nama));
+  if (ada) labelSel = ada; else { const p = await api("/api/prediksi/" + encodeURIComponent(nama)); labelSel = p.sel.map(s => s.terisi ? 1 : 0); }
+  $("pesanLabel").textContent = ada ? "Label tersimpan dimuat." : "Label awal dari prediksi sistem.";
+  imgLabel.onload = () => { kl.width = imgLabel.naturalWidth; kl.height = imgLabel.naturalHeight; gambarLabel(); };
+  imgLabel.src = "/foto/" + encodeURIComponent(nama);
+}
+function skalaZona(z){ const sx = kl.width / (gridData.lebar || kl.width), sy = kl.height / (gridData.tinggi || kl.height); return { ...z, x:z.x*sx, y:z.y*sy, w:z.w*sx, h:z.h*sy }; }
+function gambarLabel(){
+  cl.drawImage(imgLabel, 0, 0); let i = 0;
+  gridData.zona.forEach(z0 => { const z = skalaZona(z0); gambarSel(cl, z, () => labelSel[i++] ? "rgba(200,68,45,.45)" : "rgba(63,154,74,.35)"); });
+}
+kl.onclick = e => {
+  const [px, py] = posisi(e, kl); let i = 0;
+  for (const z0 of gridData.zona) { const z = skalaZona(z0), cw = z.w / z.kolom, ch = z.h / z.baris;
+    for (let r = 0; r < z.baris; r++) for (let c = 0; c < z.kolom; c++, i++)
+      if (px >= z.x + c*cw && px < z.x + (c+1)*cw && py >= z.y + r*ch && py < z.y + (r+1)*ch) { labelSel[i] = labelSel[i] ? 0 : 1; gambarLabel(); return; } }
+};
+$("semuaKosong").onclick = () => { labelSel = labelSel.map(() => 0); gambarLabel(); };
+$("simpanLabel").onclick = async () => {
+  if (!fotoLabel) return;
+  const r = await kirimJSON("/api/label", { file:fotoLabel, sel:labelSel });
+  $("pesanLabel").textContent = `Label tersimpan. Total ${r.jumlah_foto_berlabel} foto berlabel.`; muatDaftarFoto();
+};
+const KET = { P0:"Grayscale + Sobel", P1:"P0 + CLAHE", P2:"P1 + Gaussian", P3:"P0 + morfologi", P4:"Semua tahap" };
+$("hitungEval").onclick = async () => {
+  $("pesanEval").textContent = "Menghitung...";
+  const r = await api("/api/evaluasi");
+  if (!r.ok) { $("pesanEval").textContent = r.pesan; return; }
+  $("pesanEval").textContent = `Dari ${r.jumlah_foto} foto berlabel (${r.hasil.P0.jumlah_sel} sel).`;
+  const terbaik = Math.max(...Object.values(r.hasil).map(h => h.terbaik.akurasi));
+  $("tabelEval").innerHTML = Object.entries(r.hasil).map(([k,h]) => `<tr class="${h.terbaik.akurasi === terbaik ? "terbaik" : ""}"><td><b>${k}</b></td><td>${KET[k]}</td>
+    <td>${h.ambang_kini.akurasi}%</td><td>${h.ambang_kini.precision}%</td><td>${h.ambang_kini.recall}%</td><td>${h.ambang_terbaik}</td><td><b>${h.terbaik.akurasi}%</b></td></tr>`).join("");
+};
+
+// ---------- pengaturan ----------
+const PARAM = [
+  ["ambang", "Ambang rasio tepi", "Sel dianggap terisi jika rasio piksel tepi di atas nilai ini (0–1)", 0.01],
+  ["clahe_clip", "CLAHE clip limit", "Makin besar, kontras lokal makin kuat", 0.5],
+  ["clahe_tile", "CLAHE tile grid", "Jumlah potongan per sisi gambar", 1],
+  ["d0", "Gaussian D0", "Cutoff low-pass; makin kecil, gambar makin halus", 5],
+  ["kernel_open", "Kernel opening", "Ukuran structuring element untuk membuang bintik", 1],
+  ["kernel_close", "Kernel closing", "Ukuran structuring element untuk menyatukan tepi motor", 1],
+  ["margin", "Margin sel", "Bagian tepi sel yang diabaikan (0–0.3)", 0.01],
+];
+async function muatKonfig(){
+  const k = await api("/api/konfig");
+  $("formKonfig").innerHTML = PARAM.map(([id, nama, ket, step]) => `<label for="k_${id}"><b>${nama}</b></label><input type="number" id="k_${id}" step="${step}" value="${k[id]}"><span class="kecil">${ket}</span>`).join("");
+}
+$("simpanKonfig").onclick = async () => {
+  const isi = {}; PARAM.forEach(([id]) => isi[id] = parseFloat($("k_" + id).value));
+  await kirimJSON("/api/konfig", isi); $("pesanKonfig").textContent = "Tersimpan dan foto terakhir diproses ulang."; versiTampil = null; perbarui();
+};
+$("prosesLama").onclick = async () => {
+  const f = $("pilihFotoLama").value; if (!f) return;
+  await api("/api/proses/" + encodeURIComponent(f), { method:"POST" }); versiTampil = null; await perbarui();
+  document.querySelector('nav button[data-tab="pantau"]').click();
+};
+
+$("unduhData").onclick = async () => {
+  const d = await api("/api/ekspor");
+  const unduh = (nama, isi) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(isi, null, 2)], {type:"application/json"})); a.download = nama; a.click(); };
+  unduh("grid.json", d.grid); unduh("konfig.json", d.konfig); unduh("label.json", d.label);
+};
+
+perbarui();
+setInterval(perbarui, 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "clahe_clip": 3.0,
+  "clahe_tile": 8.0,
+  "d0": 60.0,
+  "kernel_open": 3.0,
+  "kernel_close": 15.0,
+  "ambang": 0.4,
+  "margin": 0.08
+}

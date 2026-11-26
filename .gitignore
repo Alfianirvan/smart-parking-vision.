@@ -1,0 +1,5 @@
+__pycache__/
+hasil/
+capture/
+data/log_status.csv
+*.pyc
