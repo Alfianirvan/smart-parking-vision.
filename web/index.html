@@ -1388,7 +1388,8 @@
                 <p>Buka <a href="https://colab.research.google.com" target="_blank"
                     rel="noopener">colab.research.google.com</a> → <b>Upload</b> → pilih
                   <code>training/latih_yolo_colab.ipynb</code> dari folder proyek. Jalankan semua sel; hasilnya file
-                  <code>best.onnx</code>.</p>
+                  <code>best.onnx</code>.
+                </p>
               </div>
             </li>
             <li><span class="no">4</span>
@@ -1993,6 +1994,179 @@
 
       cekStatus();
       setInterval(cekStatus, 5000);
+    })();
+  </script>
+  <script>
+    (function () {
+      // Editor Grid Perspektif: Geser (Drag) & Atur Kemiringan (4 Sudut)
+      function inisialisasiEditorMiring() {
+        const tabGrid = document.querySelector('#atur-grid, [data-tab="grid"], main');
+        const gambar = document.querySelector('#atur-grid img, .grid-canvas-wrap img, img[src*="/foto/"]');
+        if (!gambar || document.getElementById('kanvas-grid-miring')) return;
+
+        const pembungkus = gambar.parentElement;
+        pembungkus.style.position = 'relative';
+
+        const kanvas = document.createElement('canvas');
+        kanvas.id = 'kanvas-grid-miring';
+        kanvas.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;z-index:20;cursor:grab;';
+        pembungkus.appendChild(kanvas);
+
+        const infoBar = document.createElement('div');
+        infoBar.style.cssText = 'margin:8px 0;padding:8px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:13px;color:#1e3a8a;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;';
+        infoBar.innerHTML = '<span><b>Mode Geser & Kemiringan Aktif:</b> Seret bagian dalam zona untuk menggeser, seret titik sudut biru untuk mengatur kemiringan.</span><button id="btn-simpan-miring" style="padding:6px 14px;background:#2563eb;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Simpan Posisi & Kemiringan</button>';
+        pembungkus.parentElement.insertBefore(infoBar, pembungkus);
+
+        let dataGrid = { zona: [] };
+        let dragTarget = null; // { zIdx, tipe: 'sudut'|'geser', sIdx, startX, startY, asalTitik }
+
+        function normTitik(z) {
+          if (Array.isArray(z.titik) && z.titik.length === 4) return z.titik;
+          const x = z.x || 0, y = z.y || 0, w = z.w || 0.1, h = z.h || 0.1;
+          z.titik = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+          return z.titik;
+        }
+
+        function lerp(a, b, t) { return a + (b - a) * t; }
+        function bilinear(pts, u, v) {
+          const [tl, tr, br, bl] = pts;
+          return [
+            lerp(lerp(tl[0], tr[0], u), lerp(bl[0], br[0], u), v),
+            lerp(lerp(tl[1], tr[1], u), lerp(bl[1], br[1], u), v)
+          ];
+        }
+
+        function dalamPoligon(px, py, pts) {
+          let inside = false;
+          for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+            const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+            if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-9) + xi)) {
+              inside = !inside;
+            }
+          }
+          return inside;
+        }
+
+        function gambarUlang() {
+          const W = kanvas.width = gambar.clientWidth;
+          const H = kanvas.height = gambar.clientHeight;
+          if (!W || !H) return;
+          const ctx = kanvas.getContext('2d');
+          ctx.clearRect(0, 0, W, H);
+
+          dataGrid.zona.forEach((z) => {
+            const pts = normTitik(z).map(p => [p[0] * W, p[1] * H]);
+            const baris = Math.max(1, parseInt(z.baris || 1));
+            const kolom = Math.max(1, parseInt(z.kolom || 1));
+
+            ctx.fillStyle = 'rgba(37, 99, 235, 0.14)';
+            ctx.beginPath();
+            pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+            ctx.closePath();
+            ctx.fill();
+
+            // Garis sel miring
+            ctx.strokeStyle = '#3b82f6';
+            ctx.lineWidth = 1.5;
+            for (let r = 0; r <= baris; r++) {
+              const p1 = bilinear(pts, 0, r / baris);
+              const p2 = bilinear(pts, 1, r / baris);
+              ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+            }
+            for (let c = 0; c <= kolom; c++) {
+              const p1 = bilinear(pts, c / kolom, 0);
+              const p2 = bilinear(pts, c / kolom, 1);
+              ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+            }
+
+            // Label zona
+            ctx.fillStyle = '#1d4ed8';
+            ctx.fillRect(pts[0][0], pts[0][1] - 20, 54, 20);
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 11px sans-serif';
+            ctx.fillText('Zona ' + (z.nama || '?'), pts[0][0] + 5, pts[0][1] - 6);
+
+            // 4 Titik sudut untuk atur kemiringan
+            pts.forEach((p) => {
+              ctx.beginPath();
+              ctx.arc(p[0], p[1], 6, 0, Math.PI * 2);
+              ctx.fillStyle = '#ffffff';
+              ctx.fill();
+              ctx.lineWidth = 2.5;
+              ctx.strokeStyle = '#1d4ed8';
+              ctx.stroke();
+            });
+          });
+        }
+
+        async function muatGrid() {
+          const r = await fetch('/api/grid');
+          dataGrid = await r.json();
+          gambarUlang();
+        }
+
+        kanvas.onmousedown = (e) => {
+          const rect = kanvas.getBoundingClientRect();
+          const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+          const W = kanvas.width, H = kanvas.height;
+
+          for (let i = dataGrid.zona.length - 1; i >= 0; i--) {
+            const pts = normTitik(dataGrid.zona[i]).map(p => [p[0] * W, p[1] * H]);
+            for (let s = 0; s < 4; s++) {
+              if (Math.hypot(mx - pts[s][0], my - pts[s][1]) <= 10) {
+                dragTarget = { zIdx: i, tipe: 'sudut', sIdx: s, startX: mx, startY: my, asalTitik: JSON.parse(JSON.stringify(dataGrid.zona[i].titik)) };
+                kanvas.style.cursor = 'crosshair';
+                return;
+              }
+            }
+            if (dalamPoligon(mx, my, pts)) {
+              dragTarget = { zIdx: i, tipe: 'geser', startX: mx, startY: my, asalTitik: JSON.parse(JSON.stringify(dataGrid.zona[i].titik)) };
+              kanvas.style.cursor = 'grabbing';
+              return;
+            }
+          }
+        };
+
+        window.addEventListener('mousemove', (e) => {
+          if (!dragTarget) return;
+          const rect = kanvas.getBoundingClientRect();
+          const dx = (e.clientX - rect.left - dragTarget.startX) / kanvas.width;
+          const dy = (e.clientY - rect.top - dragTarget.startY) / kanvas.height;
+          const z = dataGrid.zona[dragTarget.zIdx];
+
+          if (dragTarget.tipe === 'sudut') {
+            const asal = dragTarget.asalTitik[dragTarget.sIdx];
+            z.titik[dragTarget.sIdx] = [Math.min(1, Math.max(0, asal[0] + dx)), Math.min(1, Math.max(0, asal[1] + dy))];
+          } else {
+            z.titik = dragTarget.asalTitik.map(p => [Math.min(1, Math.max(0, p[0] + dx)), Math.min(1, Math.max(0, p[1] + dy))]);
+          }
+          const xs = z.titik.map(p => p[0]), ys = z.titik.map(p => p[1]);
+          z.x = Math.min(...xs); z.y = Math.min(...ys);
+          z.w = Math.max(...xs) - z.x; z.h = Math.max(...ys) - z.y;
+          gambarUlang();
+        });
+
+        window.addEventListener('mouseup', () => {
+          if (dragTarget) { dragTarget = null; kanvas.style.cursor = 'grab'; }
+        });
+
+        document.getElementById('btn-simpan-miring').onclick = async () => {
+          const kunci = localStorage.getItem('kunci_admin') || prompt('Masukkan KUNCI_ADMIN:') || '';
+          if (kunci) localStorage.setItem('kunci_admin', kunci);
+          const r = await fetch('/api/grid', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Api-Key': kunci },
+            body: JSON.stringify(dataGrid)
+          });
+          if (r.ok) { alert('Posisi & kemiringan grid tersimpan! Jangan lupa unduh cadangan data ke GitHub.'); }
+          else { alert('Gagal menyimpan (cek KUNCI_ADMIN).'); }
+        };
+
+        window.addEventListener('resize', gambarUlang);
+        muatGrid();
+      }
+
+      setInterval(inisialisasiEditorMiring, 1000);
     })();
   </script>
 </body>
