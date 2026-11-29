@@ -11,21 +11,27 @@ KONFIG_BAWAAN = {
 }
 
 
-def titik_zona(z):
+def titik_zona(z, w_img=1.0, h_img=1.0):
     """Kembalikan 4 titik sudut [TL, TR, BR, BL] dalam koordinat normalisasi (0..1)."""
     if isinstance(z.get("titik"), list) and len(z["titik"]) == 4:
-        return [(float(p[0]), float(p[1])) for p in z["titik"]]
-    x = float(z.get("x", 0))
-    y = float(z.get("y", 0))
-    w = float(z.get("w", 0))
-    h = float(z.get("h", 0))
-    return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+        pts = [(float(p[0]), float(p[1])) for p in z["titik"]]
+    else:
+        x = float(z.get("x", 0))
+        y = float(z.get("y", 0))
+        w = float(z.get("w", 0))
+        h = float(z.get("h", 0))
+        pts = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+
+    # Jika koordinat tersimpan dalam satuan piksel (> 1.5), ubah ke skala 0..1
+    if any(px > 1.5 or py > 1.5 for px, py in pts):
+        pts = [(px / max(1.0, w_img), py / max(1.0, h_img)) for px, py in pts]
+    return pts
 
 
 def skala_grid(g, w, h):
     zona_baru = []
     for z in g.get("zona", []):
-        pts = [(px * w, py * h) for px, py in titik_zona(z)]
+        pts = [(px * w, py * h) for px, py in titik_zona(z, w, h)]
         xs = [p[0] for p in pts]
         ys = [p[1] for p in pts]
         zona_baru.append({
