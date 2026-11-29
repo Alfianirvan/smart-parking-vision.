@@ -2,8 +2,8 @@ import cv2
 import numpy as np
 
 KONFIG_BAWAAN = {
-    "ambang_tepi": 0.4,
-    "ambang_rasio_tepi": 0.4,
+    "ambang_tepi": 0.18,
+    "ambang_rasio_tepi": 0.18,
     "clahe_clip": 3.0,
     "clahe_tile": 8.0,
     "gaussian_d0": 60.0,

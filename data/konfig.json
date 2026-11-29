@@ -1,9 +1,15 @@
 {
+  "ambang_tepi": 0.18,
+  "ambang_rasio_tepi": 0.18,
   "clahe_clip": 3.0,
   "clahe_tile": 8.0,
-  "d0": 60.0,
-  "kernel_open": 3.0,
-  "kernel_close": 15.0,
-  "ambang": 0.4,
+  "gaussian_d0": 60.0,
+  "kernel_opening": 3.0,
+  "kernel_closing": 15.0,
+  "margin_sel": 0.08,
+  "skor_yolo": 0.25,
+  "ambang_cakupan": 0.2,
+  "yolo_conf": 0.25,
+  "ambang_yolo": 0.2,
   "margin": 0.08
 }
