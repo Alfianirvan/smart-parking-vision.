@@ -2,12 +2,19 @@ import cv2
 import numpy as np
 
 KONFIG_BAWAAN = {
-    "ambang_tepi": 0.14,
-    "ambang_warna": 0.18,
-    "ambang_gabung": 0.25,
-    "ambang_yolo": 0.20,
+    "ambang_tepi": 0.4,
+    "ambang_rasio_tepi": 0.4,
+    "clahe_clip": 3.0,
+    "clahe_tile": 8.0,
+    "gaussian_d0": 60.0,
+    "kernel_opening": 3.0,
+    "kernel_closing": 15.0,
+    "margin_sel": 0.08,
+    "skor_yolo": 0.25,
+    "ambang_cakupan": 0.2,
     "yolo_conf": 0.25,
-    "margin": 0.10,
+    "ambang_yolo": 0.2,
+    "margin": 0.08,
 }
 
 
@@ -87,20 +94,47 @@ def daftar_sel(g):
 def olah(img, g, k):
     h, w = img.shape[:2]
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    blur = cv2.GaussianBlur(gray, (5, 5), 0)
+
+    # 1. CLAHE (Histogram Equalization lokal)
+    clip = float(k.get("clahe_clip", 3.0))
+    tile = max(2, int(round(float(k.get("clahe_tile", 8.0)))))
+    clahe = cv2.createCLAHE(clipLimit=clip, tileGridSize=(tile, tile))
+    eq = clahe.apply(gray)
+
+    # 2. Gaussian low-pass filter
+    blur = cv2.GaussianBlur(eq, (5, 5), 0)
+
+    # 3. Deteksi tepi
     edges = cv2.Canny(blur, 50, 150)
+
+    # 4. Operasi morfologi (Opening & Closing)
+    k_open = max(1, int(round(float(k.get("kernel_opening", 3.0)))))
+    k_close = max(1, int(round(float(k.get("kernel_closing", 15.0)))))
+    if k_open % 2 == 0:
+        k_open += 1
+    if k_close % 2 == 0:
+        k_close += 1
+    morf = cv2.morphologyEx(edges, cv2.MORPH_OPEN, np.ones((k_open, k_open), np.uint8))
+    morf = cv2.morphologyEx(morf, cv2.MORPH_CLOSE, np.ones((k_close, k_close), np.uint8))
 
     gs = skala_grid(g, w, h)
     semua_sel = daftar_sel(gs)
-    ambang = float(k.get("ambang_tepi", 0.14))
+    ambang = float(k.get("ambang_rasio_tepi", k.get("ambang_tepi", 0.24)))
+    margin = min(0.3, max(0.0, float(k.get("margin_sel", k.get("margin", 0.08)))))
 
     for s in semua_sel:
         mask = np.zeros((h, w), dtype=np.uint8)
-        poly_np = np.array([[int(round(px)), int(round(py))] for px, py in s["poli"]], dtype=np.int32)
+        poli = s["poli"]
+        if margin > 0:
+            cx = sum(p[0] for p in poli) / 4.0
+            cy = sum(p[1] for p in poli) / 4.0
+            poli = [(cx + (px - cx) * (1.0 - 2 * margin), cy + (py - cy) * (1.0 - 2 * margin)) for px, py in poli]
+
+        poly_np = np.array([[int(round(px)), int(round(py))] for px, py in poli], dtype=np.int32)
         cv2.fillPoly(mask, [poly_np], 255)
         area = cv2.countNonZero(mask)
         if area > 0:
-            tepi_sel = cv2.bitwise_and(edges, edges, mask=mask)
+            tepi_sel = cv2.bitwise_and(morf, morf, mask=mask)
             rasio = cv2.countNonZero(tepi_sel) / float(area)
         else:
             rasio = 0.0
@@ -125,7 +159,7 @@ def olah(img, g, k):
     return {
         "zona": ringkas_zona,
         "sel": semua_sel,
-        "tahap": {"gray": gray, "edges": edges},
+        "tahap": {"gray": gray, "equalization": eq, "edges": edges, "morfologi": morf},
     }
 
 
@@ -154,8 +188,9 @@ def metrik_ambang(rasio, benar, ambang, grid_ambang):
 
 def evaluasi(data, k):
     rasio, benar = [], []
+    ambang = float(k.get("ambang_rasio_tepi", k.get("ambang_tepi", 0.24)))
     for img, g, label in data:
         r = olah(img, g, k)
         rasio += [s["rasio"] for s in r["sel"]]
         benar += [int(y) for y in label]
-    return {"P1": metrik_ambang(rasio, benar, k.get("ambang_tepi", 0.14), [])}
+    return {"P4": metrik_ambang(rasio, benar, ambang, [])}
