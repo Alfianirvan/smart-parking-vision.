@@ -1998,31 +1998,45 @@
   </script>
   <script>
     (function () {
-      // Editor Grid Perspektif: Geser (Drag) & Atur Kemiringan (4 Sudut)
-      function inisialisasiEditorMiring() {
-        const tabGrid = document.querySelector('#atur-grid, [data-tab="grid"], main');
-        const gambar = document.querySelector('#atur-grid img, .grid-canvas-wrap img, img[src*="/foto/"]');
-        if (!gambar || document.getElementById('kanvas-grid-miring')) return;
+      function pasangEditorMiring() {
+        // Cari kanvas utama di dalam halaman Atur Grid (yang di bawah judul "Zona dan grid virtual")
+        const semuaKanvas = Array.from(document.querySelectorAll('canvas')).filter(c => c.id !== 'kanvas-grid-miring');
+        const kanvasAsli = semuaKanvas.find(c => c.offsetWidth > 250 && c.offsetHeight > 150);
+        if (!kanvasAsli || document.getElementById('kanvas-grid-miring')) return;
 
-        const pembungkus = gambar.parentElement;
-        pembungkus.style.position = 'relative';
+        const pembungkus = kanvasAsli.parentElement;
+        if (getComputedStyle(pembungkus).position === 'static') {
+          pembungkus.style.position = 'relative';
+        }
+
+        // Kotak kontrol & tombol di atas foto
+        const panel = document.createElement('div');
+        panel.id = 'panel-editor-miring';
+        panel.style.cssText = 'margin:10px 0;padding:10px 14px;background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;font-size:13px;color:#1e3a8a;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;';
+        panel.innerHTML = `
+      <div>
+        <b>Mode Geser & Kemiringan:</b>
+        <span id="status-mode-miring">Nonaktif (klik tombol di kanan untuk menggeser / memiringkan zona yang ada)</span>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="btn-toggle-miring" style="padding:7px 14px;background:#0284c7;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Aktifkan Geser & Kemiringan</button>
+        <button type="button" id="btn-simpan-miring" style="display:none;padding:7px 14px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Simpan Kemiringan</button>
+      </div>
+    `;
+        pembungkus.parentElement.insertBefore(panel, pembungkus);
 
         const kanvas = document.createElement('canvas');
         kanvas.id = 'kanvas-grid-miring';
-        kanvas.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;z-index:20;cursor:grab;';
+        kanvas.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;z-index:30;display:none;cursor:grab;';
         pembungkus.appendChild(kanvas);
 
-        const infoBar = document.createElement('div');
-        infoBar.style.cssText = 'margin:8px 0;padding:8px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:13px;color:#1e3a8a;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;';
-        infoBar.innerHTML = '<span><b>Mode Geser & Kemiringan Aktif:</b> Seret bagian dalam zona untuk menggeser, seret titik sudut biru untuk mengatur kemiringan.</span><button id="btn-simpan-miring" style="padding:6px 14px;background:#2563eb;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Simpan Posisi & Kemiringan</button>';
-        pembungkus.parentElement.insertBefore(infoBar, pembungkus);
-
+        let aktif = false;
         let dataGrid = { zona: [] };
-        let dragTarget = null; // { zIdx, tipe: 'sudut'|'geser', sIdx, startX, startY, asalTitik }
+        let dragTarget = null;
 
         function normTitik(z) {
           if (Array.isArray(z.titik) && z.titik.length === 4) return z.titik;
-          const x = z.x || 0, y = z.y || 0, w = z.w || 0.1, h = z.h || 0.1;
+          const x = Number(z.x || 0), y = Number(z.y || 0), w = Number(z.w || 0.15), h = Number(z.h || 0.15);
           z.titik = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
           return z.titik;
         }
@@ -2048,26 +2062,27 @@
         }
 
         function gambarUlang() {
-          const W = kanvas.width = gambar.clientWidth;
-          const H = kanvas.height = gambar.clientHeight;
+          if (!aktif) return;
+          const W = kanvas.width = kanvasAsli.offsetWidth;
+          const H = kanvas.height = kanvasAsli.offsetHeight;
           if (!W || !H) return;
+
           const ctx = kanvas.getContext('2d');
           ctx.clearRect(0, 0, W, H);
 
-          dataGrid.zona.forEach((z) => {
+          (dataGrid.zona || []).forEach((z) => {
             const pts = normTitik(z).map(p => [p[0] * W, p[1] * H]);
             const baris = Math.max(1, parseInt(z.baris || 1));
             const kolom = Math.max(1, parseInt(z.kolom || 1));
 
-            ctx.fillStyle = 'rgba(37, 99, 235, 0.14)';
+            ctx.fillStyle = 'rgba(37, 99, 235, 0.22)';
             ctx.beginPath();
             pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
             ctx.closePath();
             ctx.fill();
 
-            // Garis sel miring
-            ctx.strokeStyle = '#3b82f6';
-            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 1.6;
             for (let r = 0; r <= baris; r++) {
               const p1 = bilinear(pts, 0, r / baris);
               const p2 = bilinear(pts, 1, r / baris);
@@ -2079,31 +2094,49 @@
               ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
             }
 
-            // Label zona
+            // Label Zona
             ctx.fillStyle = '#1d4ed8';
-            ctx.fillRect(pts[0][0], pts[0][1] - 20, 54, 20);
-            ctx.fillStyle = '#fff';
+            ctx.fillRect(pts[0][0], Math.max(0, pts[0][1] - 20), 56, 20);
+            ctx.fillStyle = '#ffffff';
             ctx.font = 'bold 11px sans-serif';
-            ctx.fillText('Zona ' + (z.nama || '?'), pts[0][0] + 5, pts[0][1] - 6);
+            ctx.fillText('Zona ' + (z.nama || '?'), pts[0][0] + 5, Math.max(14, pts[0][1] - 6));
 
-            // 4 Titik sudut untuk atur kemiringan
+            // 4 Titik sudut untuk mengatur kemiringan
             pts.forEach((p) => {
               ctx.beginPath();
-              ctx.arc(p[0], p[1], 6, 0, Math.PI * 2);
-              ctx.fillStyle = '#ffffff';
+              ctx.arc(p[0], p[1], 7, 0, Math.PI * 2);
+              ctx.fillStyle = '#facc15';
               ctx.fill();
-              ctx.lineWidth = 2.5;
-              ctx.strokeStyle = '#1d4ed8';
+              ctx.lineWidth = 2;
+              ctx.strokeStyle = '#1e3a8a';
               ctx.stroke();
             });
           });
         }
 
-        async function muatGrid() {
-          const r = await fetch('/api/grid');
-          dataGrid = await r.json();
-          gambarUlang();
-        }
+        const btnToggle = document.getElementById('btn-toggle-miring');
+        const btnSimpan = document.getElementById('btn-simpan-miring');
+        const teksStatus = document.getElementById('status-mode-miring');
+
+        btnToggle.onclick = async () => {
+          aktif = !aktif;
+          if (aktif) {
+            const r = await fetch('/api/grid');
+            dataGrid = await r.json();
+            kanvas.style.display = 'block';
+            btnSimpan.style.display = 'inline-block';
+            btnToggle.textContent = 'Tutup Mode Miring';
+            btnToggle.style.background = '#64748b';
+            teksStatus.textContent = 'Seret bagian tengah zona untuk menggeser, seret titik kuning di sudut untuk mengatur kemiringan.';
+            gambarUlang();
+          } else {
+            kanvas.style.display = 'none';
+            btnSimpan.style.display = 'none';
+            btnToggle.textContent = 'Aktifkan Geser & Kemiringan';
+            btnToggle.style.background = '#0284c7';
+            teksStatus.textContent = 'Nonaktif (klik tombol di kanan untuk menggeser / memiringkan zona yang ada)';
+          }
+        };
 
         kanvas.onmousedown = (e) => {
           const rect = kanvas.getBoundingClientRect();
@@ -2113,7 +2146,7 @@
           for (let i = dataGrid.zona.length - 1; i >= 0; i--) {
             const pts = normTitik(dataGrid.zona[i]).map(p => [p[0] * W, p[1] * H]);
             for (let s = 0; s < 4; s++) {
-              if (Math.hypot(mx - pts[s][0], my - pts[s][1]) <= 10) {
+              if (Math.hypot(mx - pts[s][0], my - pts[s][1]) <= 12) {
                 dragTarget = { zIdx: i, tipe: 'sudut', sIdx: s, startX: mx, startY: my, asalTitik: JSON.parse(JSON.stringify(dataGrid.zona[i].titik)) };
                 kanvas.style.cursor = 'crosshair';
                 return;
@@ -2128,7 +2161,7 @@
         };
 
         window.addEventListener('mousemove', (e) => {
-          if (!dragTarget) return;
+          if (!dragTarget || !aktif) return;
           const rect = kanvas.getBoundingClientRect();
           const dx = (e.clientX - rect.left - dragTarget.startX) / kanvas.width;
           const dy = (e.clientY - rect.top - dragTarget.startY) / kanvas.height;
@@ -2150,7 +2183,7 @@
           if (dragTarget) { dragTarget = null; kanvas.style.cursor = 'grab'; }
         });
 
-        document.getElementById('btn-simpan-miring').onclick = async () => {
+        btnSimpan.onclick = async () => {
           const kunci = localStorage.getItem('kunci_admin') || prompt('Masukkan KUNCI_ADMIN:') || '';
           if (kunci) localStorage.setItem('kunci_admin', kunci);
           const r = await fetch('/api/grid', {
@@ -2158,15 +2191,17 @@
             headers: { 'Content-Type': 'application/json', 'X-Api-Key': kunci },
             body: JSON.stringify(dataGrid)
           });
-          if (r.ok) { alert('Posisi & kemiringan grid tersimpan! Jangan lupa unduh cadangan data ke GitHub.'); }
-          else { alert('Gagal menyimpan (cek KUNCI_ADMIN).'); }
+          if (r.ok) {
+            alert('Posisi & kemiringan grid berhasil disimpan!');
+          } else {
+            alert('Gagal menyimpan (pastikan KUNCI_ADMIN benar).');
+          }
         };
 
         window.addEventListener('resize', gambarUlang);
-        muatGrid();
       }
 
-      setInterval(inisialisasiEditorMiring, 1000);
+      setInterval(pasangEditorMiring, 800);
     })();
   </script>
 </body>
