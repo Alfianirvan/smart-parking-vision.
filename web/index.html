@@ -1,893 +1,2000 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Smart Parking Vision</title>
-<meta name="color-scheme" content="light dark">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='700' font-size='18' fill='white' text-anchor='middle'%3EP%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
-<script>
-  // Terapkan tema tersimpan sebelum halaman digambar agar tidak berkedip.
-  try { const t = localStorage.getItem("spv_tema"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
-</script>
-<style>
-  :root{
-    color-scheme:light;
-    --bg:#f4f6f9; --surface:#ffffff; --surface-2:#f0f2f6; --hover:#eef1f6;
-    --text:#171a21; --text-2:#5b6270; --border:#e2e6ec; --border-2:#cfd5de;
-    --accent:#2563eb; --accent-2:#1d4ed8; --accent-bg:#e8efff; --on-accent:#ffffff;
-    --good:#15803d; --good-bg:#e6f5eb; --warn:#a15c07; --warn-bg:#fdf2e0; --bad:#c62828; --bad-bg:#fde9e9;
-    --grid:#e7e9ee; --axis:#c2c7d0; --overlay:rgba(15,17,21,.55);
-    --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17;
-    --shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);
-    --radius:12px;
-  }
-  @media (prefers-color-scheme:dark){
-    :root:where(:not([data-theme="light"])){
-      color-scheme:dark;
-      --bg:#0f1115; --surface:#171a21; --surface-2:#1f232c; --hover:#232834;
-      --text:#eceff4; --text-2:#9aa3b2; --border:#2a2f3a; --border-2:#3a404d;
-      --accent:#4f8cff; --accent-2:#6b9fff; --accent-bg:#1a2742; --on-accent:#0b1020;
-      --good:#4ade80; --good-bg:#10261a; --warn:#fbbf24; --warn-bg:#2b2210; --bad:#f87171; --bad-bg:#2d1515;
-      --grid:#262a33; --axis:#474c57; --overlay:rgba(0,0,0,.6);
-      --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23;
-      --shadow:0 1px 2px rgba(0,0,0,.4);
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Parking Vision</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='700' font-size='18' fill='white' text-anchor='middle'%3EP%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap"
+    rel="stylesheet">
+  <script>
+    // Terapkan tema tersimpan sebelum halaman digambar agar tidak berkedip.
+    try { const t = localStorage.getItem("spv_tema"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { }
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-2: #f0f2f6;
+      --hover: #eef1f6;
+      --text: #171a21;
+      --text-2: #5b6270;
+      --border: #e2e6ec;
+      --border-2: #cfd5de;
+      --accent: #2563eb;
+      --accent-2: #1d4ed8;
+      --accent-bg: #e8efff;
+      --on-accent: #ffffff;
+      --good: #15803d;
+      --good-bg: #e6f5eb;
+      --warn: #a15c07;
+      --warn-bg: #fdf2e0;
+      --bad: #c62828;
+      --bad-bg: #fde9e9;
+      --grid: #e7e9ee;
+      --axis: #c2c7d0;
+      --overlay: rgba(15, 17, 21, .55);
+      --s1: #257de0;
+      --s2: #f47230;
+      --s3: #00b894;
+      --s4: #f2a600;
+      --s5: #ee7fac;
+      --s6: #008a17;
+      --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
+      --radius: 12px;
     }
-  }
-  :root[data-theme="dark"]{
-    color-scheme:dark;
-    --bg:#0f1115; --surface:#171a21; --surface-2:#1f232c; --hover:#232834;
-    --text:#eceff4; --text-2:#9aa3b2; --border:#2a2f3a; --border-2:#3a404d;
-    --accent:#4f8cff; --accent-2:#6b9fff; --accent-bg:#1a2742; --on-accent:#0b1020;
-    --good:#4ade80; --good-bg:#10261a; --warn:#fbbf24; --warn-bg:#2b2210; --bad:#f87171; --bad-bg:#2d1515;
-    --grid:#262a33; --axis:#474c57; --overlay:rgba(0,0,0,.6);
-    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23;
-    --shadow:0 1px 2px rgba(0,0,0,.4);
-  }
 
-  *{box-sizing:border-box}
-  html,body{margin:0}
-  body{font-family:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
-  button,input,select{font:inherit;color:inherit}
-  .ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    @media (prefers-color-scheme:dark) {
+      :root:where(:not([data-theme="light"])) {
+        color-scheme: dark;
+        --bg: #0f1115;
+        --surface: #171a21;
+        --surface-2: #1f232c;
+        --hover: #232834;
+        --text: #eceff4;
+        --text-2: #9aa3b2;
+        --border: #2a2f3a;
+        --border-2: #3a404d;
+        --accent: #4f8cff;
+        --accent-2: #6b9fff;
+        --accent-bg: #1a2742;
+        --on-accent: #0b1020;
+        --good: #4ade80;
+        --good-bg: #10261a;
+        --warn: #fbbf24;
+        --warn-bg: #2b2210;
+        --bad: #f87171;
+        --bad-bg: #2d1515;
+        --grid: #262a33;
+        --axis: #474c57;
+        --overlay: rgba(0, 0, 0, .6);
+        --s1: #338ced;
+        --s2: #e76624;
+        --s3: #00a888;
+        --s4: #d28e05;
+        --s5: #e24d8b;
+        --s6: #0aac23;
+        --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+      }
+    }
 
-  /* ---------- kerangka ---------- */
-  .app{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh}
-  .sidebar{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px;padding:18px 14px;background:var(--surface);border-right:1px solid var(--border)}
-  .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
-  .logo{width:36px;height:36px;border-radius:10px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-weight:700;font-size:18px}
-  .brand b{display:block;font-size:15px;line-height:1.2}.brand span{font-size:12px;color:var(--text-2)}
-  .menu{display:flex;flex-direction:column;gap:2px}
-  .menu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:8px;color:var(--text-2);font-weight:500;cursor:pointer;white-space:nowrap}
-  .menu button:hover{background:var(--hover);color:var(--text)}
-  .menu button.aktif{background:var(--accent-bg);color:var(--accent);font-weight:600}
-  .sidebar-bawah{margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:12px 4px 0;border-top:1px solid var(--border)}
-  .status{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:0 6px}
-  .dot{width:9px;height:9px;border-radius:50%;background:var(--axis);flex:none}
-  .dot.on{background:var(--good);box-shadow:0 0 0 3px var(--good-bg)}.dot.off{background:var(--bad);box-shadow:0 0 0 3px var(--bad-bg)}
-  main{min-width:0;padding:24px 28px 48px;max-width:1280px;width:100%}
-  .topbar{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:20px}
-  .topbar h1{margin:0;font-size:24px;line-height:1.25;letter-spacing:-.01em}
-  .topbar p{margin:2px 0 0;color:var(--text-2);font-size:14px}
-  .topbar .aksi{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-2: #1f232c;
+      --hover: #232834;
+      --text: #eceff4;
+      --text-2: #9aa3b2;
+      --border: #2a2f3a;
+      --border-2: #3a404d;
+      --accent: #4f8cff;
+      --accent-2: #6b9fff;
+      --accent-bg: #1a2742;
+      --on-accent: #0b1020;
+      --good: #4ade80;
+      --good-bg: #10261a;
+      --warn: #fbbf24;
+      --warn-bg: #2b2210;
+      --bad: #f87171;
+      --bad-bg: #2d1515;
+      --grid: #262a33;
+      --axis: #474c57;
+      --overlay: rgba(0, 0, 0, .6);
+      --s1: #338ced;
+      --s2: #e76624;
+      --s3: #00a888;
+      --s4: #d28e05;
+      --s5: #e24d8b;
+      --s6: #0aac23;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+    }
 
-  /* ---------- komponen ---------- */
-  .panel{display:none}.panel.aktif{display:block}
-  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:18px;min-width:0}
-  .card-h{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin-bottom:14px}
-  .card-h h2{margin:0;font-size:16px;line-height:1.3}
-  .card-h .kanan{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .meta,.kecil{font-size:13px;color:var(--text-2)}
-  .kecil{margin:0 0 12px}
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid transparent;border-radius:8px;padding:8px 14px;font-weight:600;font-size:14px;cursor:pointer;background:var(--accent);color:var(--on-accent);text-decoration:none;white-space:nowrap}
-  .btn:hover{background:var(--accent-2)}
-  .btn.garis{background:var(--surface);color:var(--text);border-color:var(--border-2)}
-  .btn.garis:hover{background:var(--hover)}
-  .btn.bahaya{background:var(--surface);color:var(--bad);border-color:var(--border-2)}
-  .btn:disabled{opacity:.5;cursor:default}
-  .btn.ikon{padding:8px}
-  .baris{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
-  .pesan{font-size:13px;color:var(--text-2)}
-  .pesan.ok{color:var(--good)}.pesan.galat{color:var(--bad)}
-  input,select{padding:7px 10px;border:1px solid var(--border-2);border-radius:8px;background:var(--surface);min-width:0}
-  input[type=number]{width:96px}
-  .banner{display:none;align-items:flex-start;gap:10px;background:var(--warn-bg);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--warn);padding:12px 14px;border-radius:10px;margin-bottom:18px;font-size:14px}
-  .banner.tampil{display:flex}
-  .lencana{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
-  .lencana.good{background:var(--good-bg);color:var(--good)}.lencana.warn{background:var(--warn-bg);color:var(--warn)}.lencana.bad{background:var(--bad-bg);color:var(--bad)}
-  .lencana.netral{background:var(--surface-2);color:var(--text-2)}
+    * {
+      box-sizing: border-box
+    }
 
-  /* ---------- pemantauan ---------- */
-  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
-  .stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;min-width:0}
-  .stat span{display:block;font-size:13px;color:var(--text-2)}
-  .stat b{display:block;font-size:28px;line-height:1.2;margin:4px 0 2px;letter-spacing:-.01em}
-  .dua{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
-  .dua>.card{margin-bottom:18px}
-  img.foto{width:100%;display:block;border-radius:8px;background:var(--surface-2);aspect-ratio:16/9;object-fit:contain}
-  .zona{padding:12px 0;border-bottom:1px solid var(--border)}
-  .zona:first-child{padding-top:0}.zona:last-child{border-bottom:0;padding-bottom:0}
-  .zona .atas{display:flex;align-items:center;gap:8px}
-  .zona .atas b{font-size:15px}.zona .atas .pct{margin-left:auto;font-size:20px;font-weight:700}
-  .bar{height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden;margin:8px 0 6px}
-  .bar div{height:100%;border-radius:4px}
-  .grafik{position:relative}
-  .grafik svg{display:block;width:100%;height:auto;overflow:visible}
-  .legenda{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px;color:var(--text-2)}
-  .legenda span{display:inline-flex;align-items:center;gap:6px}
-  .legenda i{width:14px;height:2px;border-radius:1px;display:inline-block}
-  .tooltip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);box-shadow:0 4px 16px rgba(0,0,0,.12);border-radius:8px;padding:8px 10px;font-size:12px;min-width:120px;display:none;z-index:5}
-  .tooltip .t{color:var(--text-2);margin-bottom:4px}
-  .tooltip div.r{display:flex;align-items:center;gap:7px;line-height:1.7}
-  .tooltip div.r i{width:12px;height:2px;border-radius:1px}
-  .tooltip div.r b{min-width:34px;font-variant-numeric:tabular-nums}
-  .tooltip div.r span{color:var(--text-2)}
-  .tabel-wadah{overflow-x:auto}
-  table{border-collapse:collapse;width:100%;font-size:14px}
-  th,td{border-bottom:1px solid var(--border);padding:9px 8px;text-align:left;vertical-align:top}
-  th{font-size:12px;font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:.03em}
-  td.angka,th.angka{text-align:right;font-variant-numeric:tabular-nums}
-  tr.terbaik td{background:var(--good-bg)}
+    html,
+    body {
+      margin: 0
+    }
 
-  /* ---------- live ---------- */
-  .live-wadah{position:relative;max-width:900px;border-radius:10px;overflow:hidden;background:#111}
-  .live-wadah img{width:100%;display:block;aspect-ratio:4/3;object-fit:contain}
-  .live-label{position:absolute;top:12px;left:12px;background:#dc2626;color:#fff;font-weight:700;font-size:12px;padding:4px 10px;border-radius:6px;display:none;letter-spacing:.04em}
-  .live-label.on{display:block}
-  .live-kosong{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:#e5e7eb;font-size:15px}
+    body {
+      font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased
+    }
 
-  /* ---------- tahap, grid, label ---------- */
-  .grid-tahap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-  .grid-tahap figure{margin:0}
-  .grid-tahap img{width:100%;display:block;border-radius:8px;background:var(--surface-2);aspect-ratio:16/9;object-fit:contain}
-  figcaption{font-size:14px;font-weight:600;margin-top:8px}
-  figcaption span{display:block;font-weight:400;font-size:12px;color:var(--text-2)}
-  canvas.editor{display:block;max-width:100%;max-height:72vh;width:auto;height:auto;margin:0 auto;border-radius:8px;background:var(--surface-2);cursor:crosshair;touch-action:none}
-  canvas.editor:not([width]){width:100%;height:240px}
-  .segmen{display:inline-flex;background:var(--surface-2);border-radius:10px;padding:3px;gap:2px;margin-bottom:14px;flex-wrap:wrap}
-  .segmen button{border:0;background:none;padding:7px 14px;border-radius:8px;font-weight:600;font-size:14px;color:var(--text-2);cursor:pointer}
-  .segmen button.aktif{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
-  .sub{display:none}.sub.aktif{display:block}
-  .keterangan{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text-2);margin:0 0 10px}
-  .keterangan span{display:inline-flex;align-items:center;gap:6px}
-  .keterangan i{width:12px;height:12px;border-radius:3px;display:inline-block}
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit
+    }
 
-  /* ---------- yolo & pengaturan ---------- */
-  .info-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-  .info-grid div{background:var(--surface-2);border-radius:10px;padding:12px 14px;min-width:0}
-  .info-grid span{display:block;font-size:12px;color:var(--text-2)}
-  .info-grid b{display:block;font-size:16px;margin-top:2px;overflow-wrap:anywhere}
-  .langkah{list-style:none;margin:0;padding:0;display:grid;gap:12px}
-  .langkah li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start;padding:14px;border:1px solid var(--border);border-radius:10px}
-  .langkah .no{width:32px;height:32px;border-radius:50%;background:var(--accent-bg);color:var(--accent);display:grid;place-items:center;font-weight:700}
-  .langkah h3{margin:4px 0 2px;font-size:15px}
-  .langkah p{margin:0 0 8px;font-size:14px;color:var(--text-2)}
-  .form{display:grid;grid-template-columns:220px 110px minmax(0,1fr);gap:12px 16px;align-items:center;max-width:860px}
-  .form label{font-weight:600;font-size:14px}
-  .form .judul-grup{grid-column:1/-1;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--text-2);margin-top:8px}
-  code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;background:var(--surface-2);padding:1px 5px;border-radius:4px}
+    .ic {
+      width: 18px;
+      height: 18px;
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round
+    }
 
-  /* ---------- responsif ---------- */
-  @media (max-width:1100px){
-    .stats,.info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .dua{grid-template-columns:1fr}
-  }
-  @media (max-width:860px){
-    .app{grid-template-columns:minmax(0,1fr)}
-    .sidebar{min-width:0;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px 16px;border-right:0;border-bottom:1px solid var(--border);z-index:10;gap:8px}
-    .brand{padding:0;margin-right:auto}.brand .logo{width:32px;height:32px;font-size:16px}
-    .sidebar-bawah{order:2;margin:0;border:0;padding:0;flex-direction:row;align-items:center}
-    .menu{order:3;flex-direction:row;width:calc(100% + 32px);margin:0 -16px;padding:4px 16px 2px;overflow-x:auto;scrollbar-width:none}
-    .menu::-webkit-scrollbar{display:none}
-    .menu button{width:auto;padding:8px 12px}
-    main{padding:18px 16px 40px}
-    .grid-tahap{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .form{grid-template-columns:minmax(0,1fr) 100px}
-    .form .kecil-form{grid-column:1/-1;margin-top:-8px}
-  }
-  @media (max-width:520px){
-    .stats{gap:10px}.stat{padding:12px 14px}.stat b{font-size:22px}
-    .info-grid{grid-template-columns:1fr 1fr}
-    .grid-tahap{grid-template-columns:1fr}
-    .topbar h1{font-size:20px}
-    .status #teksKam,#teksTema{display:none}
-    #temaBtn{padding:8px}
-  }
-</style>
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px
+    }
+
+    /* ---------- kerangka ---------- */
+    .app {
+      display: grid;
+      grid-template-columns: 244px minmax(0, 1fr);
+      min-height: 100vh
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 18px 14px;
+      background: var(--surface);
+      border-right: 1px solid var(--border)
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px 16px
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--on-accent);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 18px
+    }
+
+    .brand b {
+      display: block;
+      font-size: 15px;
+      line-height: 1.2
+    }
+
+    .brand span {
+      font-size: 12px;
+      color: var(--text-2)
+    }
+
+    .menu {
+      display: flex;
+      flex-direction: column;
+      gap: 2px
+    }
+
+    .menu button {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: none;
+      padding: 9px 10px;
+      border-radius: 8px;
+      color: var(--text-2);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap
+    }
+
+    .menu button:hover {
+      background: var(--hover);
+      color: var(--text)
+    }
+
+    .menu button.aktif {
+      background: var(--accent-bg);
+      color: var(--accent);
+      font-weight: 600
+    }
+
+    .sidebar-bawah {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 4px 0;
+      border-top: 1px solid var(--border)
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 0 6px
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--axis);
+      flex: none
+    }
+
+    .dot.on {
+      background: var(--good);
+      box-shadow: 0 0 0 3px var(--good-bg)
+    }
+
+    .dot.off {
+      background: var(--bad);
+      box-shadow: 0 0 0 3px var(--bad-bg)
+    }
+
+    main {
+      min-width: 0;
+      padding: 24px 28px 48px;
+      max-width: 1280px;
+      width: 100%
+    }
+
+    .topbar {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.25;
+      letter-spacing: -.01em
+    }
+
+    .topbar p {
+      margin: 2px 0 0;
+      color: var(--text-2);
+      font-size: 14px
+    }
+
+    .topbar .aksi {
+      margin-left: auto;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap
+    }
+
+    /* ---------- komponen ---------- */
+    .panel {
+      display: none
+    }
+
+    .panel.aktif {
+      display: block
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin-bottom: 18px;
+      min-width: 0
+    }
+
+    .card-h {
+      display: flex;
+      align-items: center;
+      gap: 10px 14px;
+      flex-wrap: wrap;
+      margin-bottom: 14px
+    }
+
+    .card-h h2 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.3
+    }
+
+    .card-h .kanan {
+      margin-left: auto;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center
+    }
+
+    .meta,
+    .kecil {
+      font-size: 13px;
+      color: var(--text-2)
+    }
+
+    .kecil {
+      margin: 0 0 12px
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      background: var(--accent);
+      color: var(--on-accent);
+      text-decoration: none;
+      white-space: nowrap
+    }
+
+    .btn:hover {
+      background: var(--accent-2)
+    }
+
+    .btn.garis {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-2)
+    }
+
+    .btn.garis:hover {
+      background: var(--hover)
+    }
+
+    .btn.bahaya {
+      background: var(--surface);
+      color: var(--bad);
+      border-color: var(--border-2)
+    }
+
+    .btn:disabled {
+      opacity: .5;
+      cursor: default
+    }
+
+    .btn.ikon {
+      padding: 8px
+    }
+
+    .baris {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin: 12px 0
+    }
+
+    .pesan {
+      font-size: 13px;
+      color: var(--text-2)
+    }
+
+    .pesan.ok {
+      color: var(--good)
+    }
+
+    .pesan.galat {
+      color: var(--bad)
+    }
+
+    input,
+    select {
+      padding: 7px 10px;
+      border: 1px solid var(--border-2);
+      border-radius: 8px;
+      background: var(--surface);
+      min-width: 0
+    }
+
+    input[type=number] {
+      width: 96px
+    }
+
+    .banner {
+      display: none;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--warn-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--warn);
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+      font-size: 14px
+    }
+
+    .banner.tampil {
+      display: flex
+    }
+
+    .lencana {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      white-space: nowrap
+    }
+
+    .lencana.good {
+      background: var(--good-bg);
+      color: var(--good)
+    }
+
+    .lencana.warn {
+      background: var(--warn-bg);
+      color: var(--warn)
+    }
+
+    .lencana.bad {
+      background: var(--bad-bg);
+      color: var(--bad)
+    }
+
+    .lencana.netral {
+      background: var(--surface-2);
+      color: var(--text-2)
+    }
+
+    /* ---------- pemantauan ---------- */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px
+    }
+
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px 18px;
+      min-width: 0
+    }
+
+    .stat span {
+      display: block;
+      font-size: 13px;
+      color: var(--text-2)
+    }
+
+    .stat b {
+      display: block;
+      font-size: 28px;
+      line-height: 1.2;
+      margin: 4px 0 2px;
+      letter-spacing: -.01em
+    }
+
+    .dua {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start
+    }
+
+    .dua>.card {
+      margin-bottom: 18px
+    }
+
+    img.foto {
+      width: 100%;
+      display: block;
+      border-radius: 8px;
+      background: var(--surface-2);
+      aspect-ratio: 16/9;
+      object-fit: contain
+    }
+
+    .zona {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border)
+    }
+
+    .zona:first-child {
+      padding-top: 0
+    }
+
+    .zona:last-child {
+      border-bottom: 0;
+      padding-bottom: 0
+    }
+
+    .zona .atas {
+      display: flex;
+      align-items: center;
+      gap: 8px
+    }
+
+    .zona .atas b {
+      font-size: 15px
+    }
+
+    .zona .atas .pct {
+      margin-left: auto;
+      font-size: 20px;
+      font-weight: 700
+    }
+
+    .bar {
+      height: 8px;
+      background: var(--surface-2);
+      border-radius: 4px;
+      overflow: hidden;
+      margin: 8px 0 6px
+    }
+
+    .bar div {
+      height: 100%;
+      border-radius: 4px
+    }
+
+    .grafik {
+      position: relative
+    }
+
+    .grafik svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible
+    }
+
+    .legenda {
+      display: flex;
+      gap: 6px 14px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-2)
+    }
+
+    .legenda span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px
+    }
+
+    .legenda i {
+      width: 14px;
+      height: 2px;
+      border-radius: 1px;
+      display: inline-block
+    }
+
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, .12);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      min-width: 120px;
+      display: none;
+      z-index: 5
+    }
+
+    .tooltip .t {
+      color: var(--text-2);
+      margin-bottom: 4px
+    }
+
+    .tooltip div.r {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      line-height: 1.7
+    }
+
+    .tooltip div.r i {
+      width: 12px;
+      height: 2px;
+      border-radius: 1px
+    }
+
+    .tooltip div.r b {
+      min-width: 34px;
+      font-variant-numeric: tabular-nums
+    }
+
+    .tooltip div.r span {
+      color: var(--text-2)
+    }
+
+    .tabel-wadah {
+      overflow-x: auto
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 14px
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--border);
+      padding: 9px 8px;
+      text-align: left;
+      vertical-align: top
+    }
+
+    th {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      text-transform: uppercase;
+      letter-spacing: .03em
+    }
+
+    td.angka,
+    th.angka {
+      text-align: right;
+      font-variant-numeric: tabular-nums
+    }
+
+    tr.terbaik td {
+      background: var(--good-bg)
+    }
+
+    /* ---------- live ---------- */
+    .live-wadah {
+      position: relative;
+      max-width: 900px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #111
+    }
+
+    .live-wadah img {
+      width: 100%;
+      display: block;
+      aspect-ratio: 4/3;
+      object-fit: contain
+    }
+
+    .live-label {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: #dc2626;
+      color: #fff;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      display: none;
+      letter-spacing: .04em
+    }
+
+    .live-label.on {
+      display: block
+    }
+
+    .live-kosong {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: #e5e7eb;
+      font-size: 15px
+    }
+
+    /* ---------- tahap, grid, label ---------- */
+    .grid-tahap {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px
+    }
+
+    .grid-tahap figure {
+      margin: 0
+    }
+
+    .grid-tahap img {
+      width: 100%;
+      display: block;
+      border-radius: 8px;
+      background: var(--surface-2);
+      aspect-ratio: 16/9;
+      object-fit: contain
+    }
+
+    figcaption {
+      font-size: 14px;
+      font-weight: 600;
+      margin-top: 8px
+    }
+
+    figcaption span {
+      display: block;
+      font-weight: 400;
+      font-size: 12px;
+      color: var(--text-2)
+    }
+
+    canvas.editor {
+      display: block;
+      max-width: 100%;
+      max-height: 72vh;
+      width: auto;
+      height: auto;
+      margin: 0 auto;
+      border-radius: 8px;
+      background: var(--surface-2);
+      cursor: crosshair;
+      touch-action: none
+    }
+
+    canvas.editor:not([width]) {
+      width: 100%;
+      height: 240px
+    }
+
+    .segmen {
+      display: inline-flex;
+      background: var(--surface-2);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+      margin-bottom: 14px;
+      flex-wrap: wrap
+    }
+
+    .segmen button {
+      border: 0;
+      background: none;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text-2);
+      cursor: pointer
+    }
+
+    .segmen button.aktif {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow)
+    }
+
+    .sub {
+      display: none
+    }
+
+    .sub.aktif {
+      display: block
+    }
+
+    .keterangan {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-2);
+      margin: 0 0 10px
+    }
+
+    .keterangan span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px
+    }
+
+    .keterangan i {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      display: inline-block
+    }
+
+    /* ---------- yolo & pengaturan ---------- */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px
+    }
+
+    .info-grid div {
+      background: var(--surface-2);
+      border-radius: 10px;
+      padding: 12px 14px;
+      min-width: 0
+    }
+
+    .info-grid span {
+      display: block;
+      font-size: 12px;
+      color: var(--text-2)
+    }
+
+    .info-grid b {
+      display: block;
+      font-size: 16px;
+      margin-top: 2px;
+      overflow-wrap: anywhere
+    }
+
+    .langkah {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 12px
+    }
+
+    .langkah li {
+      display: grid;
+      grid-template-columns: 32px minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px
+    }
+
+    .langkah .no {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--accent-bg);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-weight: 700
+    }
+
+    .langkah h3 {
+      margin: 4px 0 2px;
+      font-size: 15px
+    }
+
+    .langkah p {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: var(--text-2)
+    }
+
+    .form {
+      display: grid;
+      grid-template-columns: 220px 110px minmax(0, 1fr);
+      gap: 12px 16px;
+      align-items: center;
+      max-width: 860px
+    }
+
+    .form label {
+      font-weight: 600;
+      font-size: 14px
+    }
+
+    .form .judul-grup {
+      grid-column: 1/-1;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--text-2);
+      margin-top: 8px
+    }
+
+    code {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: .9em;
+      background: var(--surface-2);
+      padding: 1px 5px;
+      border-radius: 4px
+    }
+
+    /* ---------- responsif ---------- */
+    @media (max-width:1100px) {
+
+      .stats,
+      .info-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+      }
+
+      .dua {
+        grid-template-columns: 1fr
+      }
+    }
+
+    @media (max-width:860px) {
+      .app {
+        grid-template-columns: minmax(0, 1fr)
+      }
+
+      .sidebar {
+        min-width: 0;
+        height: auto;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        padding: 10px 16px;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+        z-index: 10;
+        gap: 8px
+      }
+
+      .brand {
+        padding: 0;
+        margin-right: auto
+      }
+
+      .brand .logo {
+        width: 32px;
+        height: 32px;
+        font-size: 16px
+      }
+
+      .sidebar-bawah {
+        order: 2;
+        margin: 0;
+        border: 0;
+        padding: 0;
+        flex-direction: row;
+        align-items: center
+      }
+
+      .menu {
+        order: 3;
+        flex-direction: row;
+        width: calc(100% + 32px);
+        margin: 0 -16px;
+        padding: 4px 16px 2px;
+        overflow-x: auto;
+        scrollbar-width: none
+      }
+
+      .menu::-webkit-scrollbar {
+        display: none
+      }
+
+      .menu button {
+        width: auto;
+        padding: 8px 12px
+      }
+
+      main {
+        padding: 18px 16px 40px
+      }
+
+      .grid-tahap {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+      }
+
+      .form {
+        grid-template-columns: minmax(0, 1fr) 100px
+      }
+
+      .form .kecil-form {
+        grid-column: 1/-1;
+        margin-top: -8px
+      }
+    }
+
+    @media (max-width:520px) {
+      .stats {
+        gap: 10px
+      }
+
+      .stat {
+        padding: 12px 14px
+      }
+
+      .stat b {
+        font-size: 22px
+      }
+
+      .info-grid {
+        grid-template-columns: 1fr 1fr
+      }
+
+      .grid-tahap {
+        grid-template-columns: 1fr
+      }
+
+      .topbar h1 {
+        font-size: 20px
+      }
+
+      .status #teksKam,
+      #teksTema {
+        display: none
+      }
+
+      #temaBtn {
+        padding: 8px
+      }
+    }
+  </style>
 </head>
+
 <body>
-<div class="app">
-  <aside class="sidebar">
-    <div class="brand"><div class="logo" aria-hidden="true">P</div><div><b>Smart Parking</b><span>Vision · ESP32-CAM</span></div></div>
-    <nav class="menu" aria-label="Menu utama">
-      <button data-tab="pantau" class="aktif"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Pemantauan</span></button>
-      <button data-tab="live"><svg class="ic" viewBox="0 0 24 24"><path d="m16 13 5.2 3.1a.5.5 0 0 0 .8-.4V8.3a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg><span>Live Kamera</span></button>
-      <button data-tab="tahap"><svg class="ic" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg><span>Tahap Pengolahan</span></button>
-      <button data-tab="grid"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg><span>Atur Grid</span></button>
-      <button data-tab="label"><svg class="ic" viewBox="0 0 24 24"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Label &amp; Evaluasi</span></button>
-      <button data-tab="yolo"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg><span>Model YOLO</span></button>
-      <button data-tab="atur"><svg class="ic" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>Pengaturan</span></button>
-    </nav>
-    <div class="sidebar-bawah">
-      <div class="status" role="status"><span class="dot" id="dotKam"></span><span id="teksKam">Memuat...</span></div>
-      <button class="btn garis" id="temaBtn" type="button" aria-label="Ganti tema terang/gelap">
-        <svg class="ic" viewBox="0 0 24 24" id="ikonTema"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span id="teksTema">Mode gelap</span>
-      </button>
-    </div>
-  </aside>
-
-  <main>
-    <header class="topbar">
-      <div><h1 id="judulHal">Pemantauan</h1><p id="subHal">Kepadatan parkiran motor dari foto otomatis ESP32-CAM</p></div>
-      <div class="aksi">
-        <label class="btn garis"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Unggah foto uji<input type="file" accept="image/jpeg" id="unggah" hidden></label>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">P</div>
+        <div><b>Smart Parking</b><span>Vision · ESP32-CAM</span></div>
       </div>
-    </header>
-
-    <!-- PEMANTAUAN -->
-    <section class="panel aktif" id="pantau">
-      <div class="banner" id="bannerGrid"><svg class="ic" viewBox="0 0 24 24" style="color:var(--warn)"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><div>Grid zona belum diatur. Buka menu <b>Atur Grid</b> untuk menandai area parkir pada foto.</div></div>
-      <div class="stats">
-        <div class="stat"><span>Perkiraan sisa tempat</span><b id="sisaTotal">-</b><span id="sisaSub">motor</span></div>
-        <div class="stat"><span>Tingkat terisi</span><b id="pctTotal">-</b><span id="pctSub">&nbsp;</span></div>
-        <div class="stat"><span>Zona dipantau</span><b id="jmlZona">-</b><span id="selSub">&nbsp;</span></div>
-        <div class="stat"><span>Foto terakhir</span><b id="umurFoto">-</b><span id="jmlFoto">&nbsp;</span></div>
+      <nav class="menu" aria-label="Menu utama">
+        <button data-tab="pantau" class="aktif"><svg class="ic" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="7" height="9" rx="1" />
+            <rect x="14" y="3" width="7" height="5" rx="1" />
+            <rect x="14" y="12" width="7" height="9" rx="1" />
+            <rect x="3" y="16" width="7" height="5" rx="1" />
+          </svg><span>Pemantauan</span></button>
+        <button data-tab="live"><svg class="ic" viewBox="0 0 24 24">
+            <path d="m16 13 5.2 3.1a.5.5 0 0 0 .8-.4V8.3a.5.5 0 0 0-.8-.4L16 11" />
+            <rect x="2" y="6" width="14" height="12" rx="2" />
+          </svg><span>Live Kamera</span></button>
+        <button data-tab="tahap"><svg class="ic" viewBox="0 0 24 24">
+            <path d="m12 2 10 5-10 5L2 7z" />
+            <path d="m2 17 10 5 10-5" />
+            <path d="m2 12 10 5 10-5" />
+          </svg><span>Tahap Pengolahan</span></button>
+        <button data-tab="grid"><svg class="ic" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <path d="M3 9h18M3 15h18M9 3v18M15 3v18" />
+          </svg><span>Atur Grid</span></button>
+        <button data-tab="label"><svg class="ic" viewBox="0 0 24 24">
+            <path d="m9 11 3 3L22 4" />
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+          </svg><span>Label &amp; Evaluasi</span></button>
+        <button data-tab="yolo"><svg class="ic" viewBox="0 0 24 24">
+            <rect x="4" y="4" width="16" height="16" rx="2" />
+            <rect x="9" y="9" width="6" height="6" />
+            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3" />
+          </svg><span>Model YOLO</span></button>
+        <button data-tab="atur"><svg class="ic" viewBox="0 0 24 24">
+            <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+          </svg><span>Pengaturan</span></button>
+      </nav>
+      <div class="sidebar-bawah">
+        <div class="status" role="status"><span class="dot" id="dotKam"></span><span id="teksKam">Memuat...</span></div>
+        <button class="btn garis" id="temaBtn" type="button" aria-label="Ganti tema terang/gelap">
+          <svg class="ic" viewBox="0 0 24 24" id="ikonTema">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+          </svg><span id="teksTema">Mode gelap</span>
+        </button>
       </div>
-      <div class="dua">
-        <div class="card">
-          <div class="card-h"><h2>Hasil deteksi terakhir</h2><span class="meta kanan" id="metaFoto">-</span></div>
-          <img class="foto" id="fotoHasil" alt="Foto parkiran dengan sel hijau (kosong) dan merah (terisi)">
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div>
+          <h1 id="judulHal">Pemantauan</h1>
+          <p id="subHal">Kepadatan parkiran motor dari foto otomatis ESP32-CAM</p>
         </div>
-        <div class="card">
-          <div class="card-h"><h2>Kepadatan per zona</h2></div>
-          <div id="kartuZona"><p class="kecil">Belum ada zona.</p></div>
+        <div class="aksi">
+          <label class="btn garis"><svg class="ic" viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+            </svg>Unggah foto uji<input type="file" accept="image/jpeg" id="unggah" hidden></label>
         </div>
-      </div>
-      <div class="card">
-        <div class="card-h"><h2>Kepadatan hari ini</h2><div class="legenda kanan" id="legenda"></div></div>
-        <div class="grafik" id="grafik"><p class="kecil">Belum ada riwayat.</p></div>
-      </div>
-      <div class="card">
-        <div class="card-h"><h2>Riwayat terbaru</h2></div>
-        <div class="tabel-wadah"><table><thead><tr><th>Waktu</th><th>Kepadatan per zona</th><th class="angka">Total terisi</th><th>Foto</th></tr></thead><tbody id="tabelRiwayat"></tbody></table></div>
-      </div>
-    </section>
+      </header>
 
-    <!-- LIVE -->
-    <section class="panel" id="live">
-      <div class="card">
-        <div class="card-h"><h2>Live kamera</h2><span class="lencana netral kanan">±1 gambar per detik</span></div>
-        <div class="live-wadah">
-          <img id="fotoLive" alt="Gambar live dari ESP32-CAM">
-          <span class="live-label" id="labelLive">● LIVE</span>
-          <div class="live-kosong" id="kosongLive">Menghubungi kamera... Gambar pertama muncul dalam beberapa detik.</div>
+      <!-- PEMANTAUAN -->
+      <section class="panel aktif" id="pantau">
+        <div class="banner" id="bannerGrid"><svg class="ic" viewBox="0 0 24 24" style="color:var(--warn)">
+            <path d="M12 9v4M12 17h.01" />
+            <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+          </svg>
+          <div>Grid zona belum diatur. Buka menu <b>Atur Grid</b> untuk menandai area parkir pada foto.</div>
         </div>
-        <p class="meta" id="metaLive" style="margin:10px 0 0">-</p>
-        <p class="kecil" style="margin:6px 0 0">Kamera hanya mengirim gambar live selama halaman ini terbuka, untuk menghemat kuota. Gambar live tidak disimpan dan tidak diproses. Deteksi parkir tetap berjalan tiap 30 detik.</p>
-      </div>
-    </section>
-
-    <!-- TAHAP -->
-    <section class="panel" id="tahap">
-      <div class="card">
-        <div class="card-h"><h2>Hasil tiap tahap pengolahan citra</h2><span class="meta kanan">foto terakhir</span></div>
-        <div class="grid-tahap">
-          <figure><img id="tAsli" alt="Foto asli"><figcaption>0. Foto asli<span>ESP32-CAM</span></figcaption></figure>
-          <figure><img data-t="gray" alt="Grayscale"><figcaption>1. Grayscale<span>Bab 2</span></figcaption></figure>
-          <figure><img data-t="clahe" alt="CLAHE"><figcaption>2. Equalization lokal (CLAHE)<span>Bab 3</span></figcaption></figure>
-          <figure><img data-t="gauss" alt="Gaussian"><figcaption>3. Gaussian low-pass (FFT)<span>Bab 4</span></figcaption></figure>
-          <figure><img data-t="sobel" alt="Sobel"><figcaption>4. Deteksi tepi Sobel + Otsu<span>Bab 10</span></figcaption></figure>
-          <figure><img data-t="morf" alt="Morfologi"><figcaption>5. Opening lalu closing<span>Bab 9</span></figcaption></figure>
-        </div>
-      </div>
-    </section>
-
-    <!-- GRID -->
-    <section class="panel" id="grid">
-      <div class="card">
-        <div class="card-h"><h2>Zona dan grid virtual</h2></div>
-        <p class="kecil">Seret di atas foto (mouse atau jari) untuk menggambar satu zona. Atur jumlah baris dan kolom sel, kira-kira satu sel seukuran satu motor. Cukup sekali selama posisi kamera tidak berubah.</p>
-        <canvas class="editor" id="kanvasGrid" aria-label="Editor zona parkir"></canvas>
-        <div class="tabel-wadah" style="margin-top:14px"><table><thead><tr><th>Zona</th><th>Baris</th><th>Kolom</th><th class="angka">Jumlah sel</th><th></th></tr></thead><tbody id="tabelZona"></tbody></table></div>
-        <div class="baris"><button class="btn" id="simpanGrid">Simpan grid</button><button class="btn bahaya" id="hapusGrid">Hapus semua zona</button><span class="pesan" id="pesanGrid"></span></div>
-      </div>
-    </section>
-
-    <!-- LABEL & EVALUASI -->
-    <section class="panel" id="label">
-      <div class="card">
-        <div class="segmen" role="tablist" aria-label="Jenis label">
-          <button class="aktif" data-sub="subSel" role="tab">Status sel (P0–P5)</button>
-          <button data-sub="subKotak" role="tab">Kotak motor (latih YOLO)</button>
-        </div>
-        <div class="baris" style="margin-top:0">
-          <button class="btn garis ikon" id="fotoSebelum" aria-label="Foto sebelumnya"><svg class="ic" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
-          <select id="pilihFoto" style="flex:1;max-width:380px" aria-label="Pilih foto"></select>
-          <button class="btn garis ikon" id="fotoSesudah" aria-label="Foto berikutnya"><svg class="ic" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
-        </div>
-
-        <div class="sub aktif" id="subSel">
-          <p class="kecil">Klik sel untuk mengubah status. Label awal diisi dari prediksi sistem, jadi cukup perbaiki yang salah. Label ini acuan kebenaran untuk tabel evaluasi.</p>
-          <div class="keterangan"><span><i style="background:rgba(220,38,38,.55)"></i>Terisi</span><span><i style="background:rgba(22,163,74,.45)"></i>Kosong</span></div>
-          <canvas class="editor" id="kanvasLabel" style="cursor:pointer" aria-label="Label status sel"></canvas>
-          <div class="baris"><button class="btn" id="simpanLabel">Simpan label</button><button class="btn garis" id="semuaKosong">Semua kosong</button><span class="pesan" id="pesanLabel"></span></div>
-        </div>
-
-        <div class="sub" id="subKotak">
-          <p class="kecil">Gambar kotak di sekeliling <b>setiap motor</b> dengan menyeret. Klik kotak untuk memilihnya, lalu tekan <kbd>Delete</kbd> atau tombol Hapus. Foto tanpa motor tetap boleh disimpan (kotak kosong). Label kotak dipakai untuk melatih YOLO di Google Colab.</p>
-          <div class="baris" style="margin-top:0">
-            <button class="btn garis" id="isiYolo"><svg class="ic" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/></svg>Isi otomatis dengan YOLO</button>
-            <button class="btn bahaya" id="hapusKotak" disabled>Hapus kotak terpilih</button>
-            <button class="btn bahaya" id="kosongkanKotak">Hapus semua kotak</button>
+        <div class="stats">
+          <div class="stat"><span>Perkiraan sisa tempat</span><b id="sisaTotal">-</b><span id="sisaSub">motor</span>
           </div>
-          <canvas class="editor" id="kanvasKotak" aria-label="Label kotak motor"></canvas>
-          <div class="baris"><button class="btn" id="simpanKotak">Simpan kotak</button><span class="pesan" id="pesanKotak"></span></div>
+          <div class="stat"><span>Tingkat terisi</span><b id="pctTotal">-</b><span id="pctSub">&nbsp;</span></div>
+          <div class="stat"><span>Zona dipantau</span><b id="jmlZona">-</b><span id="selSub">&nbsp;</span></div>
+          <div class="stat"><span>Foto terakhir</span><b id="umurFoto">-</b><span id="jmlFoto">&nbsp;</span></div>
         </div>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><h2>Evaluasi skenario P0–P5</h2><div class="kanan"><button class="btn" id="hitungEval">Hitung evaluasi</button></div></div>
-        <p class="pesan" id="pesanEval" style="margin:0 0 10px"></p>
-        <div class="tabel-wadah"><table>
-          <thead><tr><th>Skenario</th><th>Metode</th><th class="angka">Akurasi</th><th class="angka">Precision</th><th class="angka">Recall</th><th class="angka">Ambang terbaik</th><th class="angka">Akurasi terbaik</th></tr></thead>
-          <tbody id="tabelEval"><tr><td colspan="7" class="meta">Klik <b>Hitung evaluasi</b> setelah ada foto berlabel.</td></tr></tbody>
-        </table></div>
-      </div>
-    </section>
-
-    <!-- MODEL YOLO -->
-    <section class="panel" id="yolo">
-      <div class="card">
-        <div class="card-h"><h2>Model aktif</h2><span class="kanan" id="lencanaModel"></span></div>
-        <div class="info-grid">
-          <div><span>Model</span><b id="yNama">-</b></div>
-          <div><span>Ukuran</span><b id="yUkuran">-</b></div>
-          <div><span>Foto berlabel kotak</span><b id="yFoto">-</b></div>
-          <div><span>Jumlah kotak motor</span><b id="yKotak">-</b></div>
+        <div class="dua">
+          <div class="card">
+            <div class="card-h">
+              <h2>Hasil deteksi terakhir</h2><span class="meta kanan" id="metaFoto">-</span>
+            </div>
+            <img class="foto" id="fotoHasil" alt="Foto parkiran dengan sel hijau (kosong) dan merah (terisi)">
+          </div>
+          <div class="card">
+            <div class="card-h">
+              <h2>Kepadatan per zona</h2>
+            </div>
+            <div id="kartuZona">
+              <p class="kecil">Belum ada zona.</p>
+            </div>
+          </div>
         </div>
-        <p class="kecil" style="margin:14px 0 0">YOLO dipakai sebagai <b>pembanding P5</b> di tabel evaluasi dan untuk mengisi otomatis label kotak. Kepadatan di Pemantauan tetap dihitung oleh pipeline pengolahan citra (P4).</p>
-      </div>
-      <div class="card">
-        <div class="card-h"><h2>Melatih model sendiri</h2></div>
-        <ol class="langkah">
-          <li><span class="no">1</span><div><h3>Label kotak motor</h3><p>Minimal sekitar 30–50 foto dengan kondisi berbeda (pagi, siang, ramai, sepi). Mulai dengan <b>Isi otomatis dengan YOLO</b>, lalu perbaiki.</p><button class="btn garis" id="keLabelKotak">Buka label kotak</button></div></li>
-          <li><span class="no">2</span><div><h3>Unduh dataset</h3><p>Server menyusun dataset format YOLO (80% latih, 20% validasi) dari foto berlabel kotak.</p><button class="btn garis" id="unduhDataset">Unduh dataset (.zip)</button> <span class="pesan" id="pesanDataset"></span></div></li>
-          <li><span class="no">3</span><div><h3>Latih di Google Colab (GPU gratis)</h3><p>Buka <a href="https://colab.research.google.com" target="_blank" rel="noopener">colab.research.google.com</a> → <b>Upload</b> → pilih <code>training/latih_yolo_colab.ipynb</code> dari folder proyek. Jalankan semua sel; hasilnya file <code>best.onnx</code>.</p></div></li>
-          <li><span class="no">4</span><div><h3>Unggah model</h3><p>Server menguji model dulu sebelum memakainya. Simpan juga salinan ke folder <code>model/</code> di GitHub dengan nama <code>yolo.onnx</code> agar tidak hilang saat Render restart.</p>
-            <div class="baris" style="margin:0"><label class="btn">Unggah best.onnx<input type="file" accept=".onnx" id="unggahModel" hidden></label><button class="btn garis" id="unduhModel">Unduh model aktif</button><span class="pesan" id="pesanModel"></span></div></div></li>
-        </ol>
-      </div>
-    </section>
+        <div class="card">
+          <div class="card-h">
+            <h2>Kepadatan hari ini</h2>
+            <div class="legenda kanan" id="legenda"></div>
+          </div>
+          <div class="grafik" id="grafik">
+            <p class="kecil">Belum ada riwayat.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h">
+            <h2>Riwayat terbaru</h2>
+          </div>
+          <div class="tabel-wadah">
+            <table>
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Kepadatan per zona</th>
+                  <th class="angka">Total terisi</th>
+                  <th>Foto</th>
+                </tr>
+              </thead>
+              <tbody id="tabelRiwayat"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
 
-    <!-- PENGATURAN -->
-    <section class="panel" id="atur">
-      <div class="card">
-        <div class="card-h"><h2>Parameter pengolahan</h2></div>
-        <div class="form" id="formKonfig"></div>
-        <div class="baris"><button class="btn" id="simpanKonfig">Simpan dan proses ulang foto terakhir</button><span class="pesan" id="pesanKonfig"></span></div>
-      </div>
-      <div class="card">
-        <div class="card-h"><h2>Uji dengan foto lama</h2></div>
-        <div class="baris" style="margin:0"><select id="pilihFotoLama" style="flex:1;max-width:380px" aria-label="Pilih foto lama"></select><button class="btn garis" id="prosesLama">Tampilkan di Pemantauan</button></div>
-      </div>
-      <div class="card">
-        <div class="card-h"><h2>Cadangan data</h2></div>
-        <p class="kecil">Server gratis di cloud bisa menghapus data saat restart. Unduh cadangan, lalu simpan file-file ini di folder <code>data/</code> repositori GitHub agar dimuat otomatis.</p>
-        <div class="baris" style="margin:0"><button class="btn garis" id="unduhData">Unduh cadangan data</button><button class="btn garis" id="lupaKunci">Lupakan kunci admin di browser ini</button><span class="pesan" id="pesanData"></span></div>
-      </div>
-    </section>
-  </main>
-</div>
-<div class="tooltip" id="tooltip" role="tooltip"></div>
+      <!-- LIVE -->
+      <section class="panel" id="live">
+        <div class="card">
+          <div class="card-h">
+            <h2>Live kamera</h2><span class="lencana netral kanan">±1 gambar per detik</span>
+          </div>
+          <div class="live-wadah">
+            <img id="fotoLive" alt="Gambar live dari ESP32-CAM">
+            <span class="live-label" id="labelLive">● LIVE</span>
+            <div class="live-kosong" id="kosongLive">Menghubungi kamera... Gambar pertama muncul dalam beberapa detik.
+            </div>
+          </div>
+          <p class="meta" id="metaLive" style="margin:10px 0 0">-</p>
+          <p class="kecil" style="margin:6px 0 0">Kamera hanya mengirim gambar live selama halaman ini terbuka, untuk
+            menghemat kuota. Gambar live tidak disimpan dan tidak diproses. Deteksi parkir tetap berjalan tiap 30 detik.
+          </p>
+        </div>
+      </section>
 
-<script>
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const ambilKunci = () => { try { return localStorage.getItem("spv_kunci") || ""; } catch(e){ return window._kunci || ""; } };
-const simpanKunci = k => { try { localStorage.setItem("spv_kunci", k); } catch(e){ window._kunci = k; } };
-async function api(url, opt = {}, coba = true){
-  const o = { ...opt, headers:{ ...(opt.headers || {}), "X-Api-Key": ambilKunci() } };
-  const r = await fetch(url, o);
-  if (r.status === 401 && coba) {
-    const k = prompt("Masukkan kunci admin untuk mengubah data:");
-    if (k) { simpanKunci(k.trim()); return api(url, opt, false); }
-  }
-  if (!r.ok) {
-    let p = "HTTP " + r.status;
-    try { const j = await r.clone().json(); if (j.pesan) p = j.pesan; } catch(e) {}
-    throw new Error(p);
-  }
-  return (r.headers.get("Content-Type") || "").includes("json") ? r.json() : r;
-}
-const kirimJSON = (url, isi) => api(url, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(isi) });
-function tulisPesan(id, teks, jenis){ const el = $(id); el.textContent = teks; el.className = "pesan" + (jenis ? " " + jenis : ""); }
-async function aman(id, fn){ try { await fn(); } catch(e){ tulisPesan(id, "Gagal: " + e.message, "galat"); } }
-let status = null, gridData = { zona: [] }, versiTampil = null, daftarFoto = [];
+      <!-- TAHAP -->
+      <section class="panel" id="tahap">
+        <div class="card">
+          <div class="card-h">
+            <h2>Hasil tiap tahap pengolahan citra</h2><span class="meta kanan">foto terakhir</span>
+          </div>
+          <div class="grid-tahap">
+            <figure><img id="tAsli" alt="Foto asli">
+              <figcaption>0. Foto asli<span>ESP32-CAM</span></figcaption>
+            </figure>
+            <figure><img data-t="gray" alt="Grayscale">
+              <figcaption>1. Grayscale<span>Bab 2</span></figcaption>
+            </figure>
+            <figure><img data-t="clahe" alt="CLAHE">
+              <figcaption>2. Equalization lokal (CLAHE)<span>Bab 3</span></figcaption>
+            </figure>
+            <figure><img data-t="gauss" alt="Gaussian">
+              <figcaption>3. Gaussian low-pass (FFT)<span>Bab 4</span></figcaption>
+            </figure>
+            <figure><img data-t="sobel" alt="Sobel">
+              <figcaption>4. Deteksi tepi Sobel + Otsu<span>Bab 10</span></figcaption>
+            </figure>
+            <figure><img data-t="morf" alt="Morfologi">
+              <figcaption>5. Opening lalu closing<span>Bab 9</span></figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
 
-// ---------- tema ----------
-function temaGelap(){ const t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
-function tampilTema(){
-  const g = temaGelap();
-  $("teksTema").textContent = g ? "Mode terang" : "Mode gelap";
-  $("ikonTema").innerHTML = g ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
-                              : '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
-}
-$("temaBtn").onclick = () => {
-  const baru = temaGelap() ? "light" : "dark";
-  document.documentElement.dataset.theme = baru;
-  try { localStorage.setItem("spv_tema", baru); } catch(e) {}
-  tampilTema(); gambarUlangSemua();
-};
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { tampilTema(); gambarUlangSemua(); });
-function gambarUlangSemua(){ if (dataGrafik) gambarGrafik(dataGrafik); }
-tampilTema();
+      <!-- GRID -->
+      <section class="panel" id="grid">
+        <div class="card">
+          <div class="card-h">
+            <h2>Zona dan grid virtual</h2>
+          </div>
+          <p class="kecil">Seret di atas foto (mouse atau jari) untuk menggambar satu zona. Atur jumlah baris dan kolom
+            sel, kira-kira satu sel seukuran satu motor. Cukup sekali selama posisi kamera tidak berubah.</p>
+          <canvas class="editor" id="kanvasGrid" aria-label="Editor zona parkir"></canvas>
+          <div class="tabel-wadah" style="margin-top:14px">
+            <table>
+              <thead>
+                <tr>
+                  <th>Zona</th>
+                  <th>Baris</th>
+                  <th>Kolom</th>
+                  <th class="angka">Jumlah sel</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="tabelZona"></tbody>
+            </table>
+          </div>
+          <div class="baris"><button class="btn" id="simpanGrid">Simpan grid</button><button class="btn bahaya"
+              id="hapusGrid">Hapus semua zona</button><span class="pesan" id="pesanGrid"></span></div>
+        </div>
+      </section>
 
-// ---------- navigasi ----------
-const JUDUL = {
-  pantau:["Pemantauan","Kepadatan parkiran motor dari foto otomatis ESP32-CAM"],
-  live:["Live Kamera","Pantau area parkir hampir secara langsung"],
-  tahap:["Tahap Pengolahan","Hasil setiap tahap pipeline pada foto terakhir"],
-  grid:["Atur Grid","Tandai zona parkir dan sel virtual"],
-  label:["Label & Evaluasi","Label acuan kebenaran dan perbandingan skenario P0–P5"],
-  yolo:["Model YOLO","Label kotak, dataset, dan model pembanding"],
-  atur:["Pengaturan","Parameter pengolahan citra dan cadangan data"],
-};
-function bukaTab(tab){
-  document.querySelectorAll(".menu button").forEach(x => x.classList.toggle("aktif", x.dataset.tab === tab));
-  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("aktif", p.id === tab));
-  $("judulHal").textContent = JUDUL[tab][0]; $("subHal").textContent = JUDUL[tab][1];
-  if (tab === "grid") muatGrid();
-  if (tab === "label") muatDaftarFoto();
-  if (tab === "yolo") muatYolo();
-  if (tab === "atur") { muatKonfig(); muatDaftarFoto(); }
-  aturLive();
-}
-document.querySelectorAll(".menu button").forEach(b => b.onclick = () => bukaTab(b.dataset.tab));
+      <!-- LABEL & EVALUASI -->
+      <section class="panel" id="label">
+        <div class="card">
+          <div class="segmen" role="tablist" aria-label="Jenis label">
+            <button class="aktif" data-sub="subSel" role="tab">Status sel (P0–P5)</button>
+            <button data-sub="subKotak" role="tab">Kotak motor (latih YOLO)</button>
+          </div>
+          <div class="baris" style="margin-top:0">
+            <button class="btn garis ikon" id="fotoSebelum" aria-label="Foto sebelumnya"><svg class="ic"
+                viewBox="0 0 24 24">
+                <path d="m15 18-6-6 6-6" />
+              </svg></button>
+            <select id="pilihFoto" style="flex:1;max-width:380px" aria-label="Pilih foto"></select>
+            <button class="btn garis ikon" id="fotoSesudah" aria-label="Foto berikutnya"><svg class="ic"
+                viewBox="0 0 24 24">
+                <path d="m9 18 6-6-6-6" />
+              </svg></button>
+          </div>
 
-// ---------- pemantauan ----------
-const STATUS_ZONA = p => p >= 90 ? ["bad","Penuh"] : p >= 70 ? ["warn","Hampir penuh"] : ["good","Tersedia"];
-const warnaStatus = p => css("--" + STATUS_ZONA(p)[0]);
-function formatUmur(d){ if (d == null) return "-"; d = Math.round(d); return d < 60 ? d + " dtk" : d < 3600 ? Math.round(d/60) + " mnt" : Math.round(d/3600) + " jam"; }
-async function perbarui(){
-  try { status = await api("/api/status"); } catch(e){ $("teksKam").textContent = "Server tidak terhubung"; $("dotKam").className = "dot off"; return; }
-  const on = status.kamera_online;
-  $("dotKam").className = "dot " + (on ? "on" : "off");
-  $("teksKam").textContent = on ? "Kamera online" : (status.jumlah_foto ? "Kamera offline" : "Belum ada foto");
-  $("umurFoto").textContent = formatUmur(status.umur_foto_detik);
-  $("jmlFoto").textContent = status.jumlah_foto ? `${status.jumlah_foto} foto tersimpan` : "menunggu foto";
-  const h = status.hasil;
-  $("bannerGrid").classList.toggle("tampil", !!(h && !h.grid_ada));
-  if (!h) { $("metaFoto").textContent = "Menunggu foto pertama dari ESP32-CAM..."; return; }
-  if (versiTampil !== h.versi) {
-    versiTampil = h.versi;
-    $("fotoHasil").src = "/hasil/hasil_terakhir.jpg?v=" + h.versi;
-    document.querySelectorAll("img[data-t]").forEach(i => i.src = `/hasil/tahap_${i.dataset.t}.jpg?v=${h.versi}`);
-    $("tAsli").src = "/foto/" + encodeURIComponent(h.file);
-    muatRiwayat();
-  }
-  $("metaFoto").textContent = new Date(h.waktu).toLocaleString("id-ID", { dateStyle:"medium", timeStyle:"short" });
-  $("kartuZona").innerHTML = h.zona.length ? h.zona.map(z => { const [k, t] = STATUS_ZONA(z.persen); return `
+          <div class="sub aktif" id="subSel">
+            <p class="kecil">Klik sel untuk mengubah status. Label awal diisi dari prediksi sistem, jadi cukup perbaiki
+              yang salah. Label ini acuan kebenaran untuk tabel evaluasi.</p>
+            <div class="keterangan"><span><i style="background:rgba(220,38,38,.55)"></i>Terisi</span><span><i
+                  style="background:rgba(22,163,74,.45)"></i>Kosong</span></div>
+            <canvas class="editor" id="kanvasLabel" style="cursor:pointer" aria-label="Label status sel"></canvas>
+            <div class="baris"><button class="btn" id="simpanLabel">Simpan label</button><button class="btn garis"
+                id="semuaKosong">Semua kosong</button><span class="pesan" id="pesanLabel"></span></div>
+          </div>
+
+          <div class="sub" id="subKotak">
+            <p class="kecil">Gambar kotak di sekeliling <b>setiap motor</b> dengan menyeret. Klik kotak untuk
+              memilihnya, lalu tekan <kbd>Delete</kbd> atau tombol Hapus. Foto tanpa motor tetap boleh disimpan (kotak
+              kosong). Label kotak dipakai untuk melatih YOLO di Google Colab.</p>
+            <div class="baris" style="margin-top:0">
+              <button class="btn garis" id="isiYolo"><svg class="ic" viewBox="0 0 24 24">
+                  <path
+                    d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z" />
+                </svg>Isi otomatis dengan YOLO</button>
+              <button class="btn bahaya" id="hapusKotak" disabled>Hapus kotak terpilih</button>
+              <button class="btn bahaya" id="kosongkanKotak">Hapus semua kotak</button>
+            </div>
+            <canvas class="editor" id="kanvasKotak" aria-label="Label kotak motor"></canvas>
+            <div class="baris"><button class="btn" id="simpanKotak">Simpan kotak</button><span class="pesan"
+                id="pesanKotak"></span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h">
+            <h2>Evaluasi skenario P0–P5</h2>
+            <div class="kanan"><button class="btn" id="hitungEval">Hitung evaluasi</button></div>
+          </div>
+          <p class="pesan" id="pesanEval" style="margin:0 0 10px"></p>
+          <div class="tabel-wadah">
+            <table>
+              <thead>
+                <tr>
+                  <th>Skenario</th>
+                  <th>Metode</th>
+                  <th class="angka">Akurasi</th>
+                  <th class="angka">Precision</th>
+                  <th class="angka">Recall</th>
+                  <th class="angka">Ambang terbaik</th>
+                  <th class="angka">Akurasi terbaik</th>
+                </tr>
+              </thead>
+              <tbody id="tabelEval">
+                <tr>
+                  <td colspan="7" class="meta">Klik <b>Hitung evaluasi</b> setelah ada foto berlabel.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODEL YOLO -->
+      <section class="panel" id="yolo">
+        <div class="card">
+          <div class="card-h">
+            <h2>Model aktif</h2><span class="kanan" id="lencanaModel"></span>
+          </div>
+          <div class="info-grid">
+            <div><span>Model</span><b id="yNama">-</b></div>
+            <div><span>Ukuran</span><b id="yUkuran">-</b></div>
+            <div><span>Foto berlabel kotak</span><b id="yFoto">-</b></div>
+            <div><span>Jumlah kotak motor</span><b id="yKotak">-</b></div>
+          </div>
+          <p class="kecil" style="margin:14px 0 0">YOLO dipakai sebagai <b>pembanding P5</b> di tabel evaluasi dan untuk
+            mengisi otomatis label kotak. Kepadatan di Pemantauan tetap dihitung oleh pipeline pengolahan citra (P4).
+          </p>
+        </div>
+        <div class="card">
+          <div class="card-h">
+            <h2>Melatih model sendiri</h2>
+          </div>
+          <ol class="langkah">
+            <li><span class="no">1</span>
+              <div>
+                <h3>Label kotak motor</h3>
+                <p>Minimal sekitar 30–50 foto dengan kondisi berbeda (pagi, siang, ramai, sepi). Mulai dengan <b>Isi
+                    otomatis dengan YOLO</b>, lalu perbaiki.</p><button class="btn garis" id="keLabelKotak">Buka label
+                  kotak</button>
+              </div>
+            </li>
+            <li><span class="no">2</span>
+              <div>
+                <h3>Unduh dataset</h3>
+                <p>Server menyusun dataset format YOLO (80% latih, 20% validasi) dari foto berlabel kotak.</p><button
+                  class="btn garis" id="unduhDataset">Unduh dataset (.zip)</button> <span class="pesan"
+                  id="pesanDataset"></span>
+              </div>
+            </li>
+            <li><span class="no">3</span>
+              <div>
+                <h3>Latih di Google Colab (GPU gratis)</h3>
+                <p>Buka <a href="https://colab.research.google.com" target="_blank"
+                    rel="noopener">colab.research.google.com</a> → <b>Upload</b> → pilih
+                  <code>training/latih_yolo_colab.ipynb</code> dari folder proyek. Jalankan semua sel; hasilnya file
+                  <code>best.onnx</code>.</p>
+              </div>
+            </li>
+            <li><span class="no">4</span>
+              <div>
+                <h3>Unggah model</h3>
+                <p>Server menguji model dulu sebelum memakainya. Simpan juga salinan ke folder <code>model/</code> di
+                  GitHub dengan nama <code>yolo.onnx</code> agar tidak hilang saat Render restart.</p>
+                <div class="baris" style="margin:0"><label class="btn">Unggah best.onnx<input type="file" accept=".onnx"
+                      id="unggahModel" hidden></label><button class="btn garis" id="unduhModel">Unduh model
+                    aktif</button><span class="pesan" id="pesanModel"></span></div>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- PENGATURAN -->
+      <section class="panel" id="atur">
+        <div class="card">
+          <div class="card-h">
+            <h2>Parameter pengolahan</h2>
+          </div>
+          <div class="form" id="formKonfig"></div>
+          <div class="baris"><button class="btn" id="simpanKonfig">Simpan dan proses ulang foto terakhir</button><span
+              class="pesan" id="pesanKonfig"></span></div>
+        </div>
+        <div class="card">
+          <div class="card-h">
+            <h2>Uji dengan foto lama</h2>
+          </div>
+          <div class="baris" style="margin:0"><select id="pilihFotoLama" style="flex:1;max-width:380px"
+              aria-label="Pilih foto lama"></select><button class="btn garis" id="prosesLama">Tampilkan di
+              Pemantauan</button></div>
+        </div>
+        <div class="card">
+          <div class="card-h">
+            <h2>Cadangan data</h2>
+          </div>
+          <p class="kecil">Server gratis di cloud bisa menghapus data saat restart. Unduh cadangan, lalu simpan
+            file-file ini di folder <code>data/</code> repositori GitHub agar dimuat otomatis.</p>
+          <div class="baris" style="margin:0"><button class="btn garis" id="unduhData">Unduh cadangan
+              data</button><button class="btn garis" id="lupaKunci">Lupakan kunci admin di browser ini</button><span
+              class="pesan" id="pesanData"></span></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div class="tooltip" id="tooltip" role="tooltip"></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+    const ambilKunci = () => { try { return localStorage.getItem("spv_kunci") || ""; } catch (e) { return window._kunci || ""; } };
+    const simpanKunci = k => { try { localStorage.setItem("spv_kunci", k); } catch (e) { window._kunci = k; } };
+    async function api(url, opt = {}, coba = true) {
+      const o = { ...opt, headers: { ...(opt.headers || {}), "X-Api-Key": ambilKunci() } };
+      const r = await fetch(url, o);
+      if (r.status === 401 && coba) {
+        const k = prompt("Masukkan kunci admin untuk mengubah data:");
+        if (k) { simpanKunci(k.trim()); return api(url, opt, false); }
+      }
+      if (!r.ok) {
+        let p = "HTTP " + r.status;
+        try { const j = await r.clone().json(); if (j.pesan) p = j.pesan; } catch (e) { }
+        throw new Error(p);
+      }
+      return (r.headers.get("Content-Type") || "").includes("json") ? r.json() : r;
+    }
+    const kirimJSON = (url, isi) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(isi) });
+    function tulisPesan(id, teks, jenis) { const el = $(id); el.textContent = teks; el.className = "pesan" + (jenis ? " " + jenis : ""); }
+    async function aman(id, fn) { try { await fn(); } catch (e) { tulisPesan(id, "Gagal: " + e.message, "galat"); } }
+    let status = null, gridData = { zona: [] }, versiTampil = null, daftarFoto = [];
+
+    // ---------- tema ----------
+    function temaGelap() { const t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
+    function tampilTema() {
+      const g = temaGelap();
+      $("teksTema").textContent = g ? "Mode terang" : "Mode gelap";
+      $("ikonTema").innerHTML = g ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
+        : '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+    }
+    $("temaBtn").onclick = () => {
+      const baru = temaGelap() ? "light" : "dark";
+      document.documentElement.dataset.theme = baru;
+      try { localStorage.setItem("spv_tema", baru); } catch (e) { }
+      tampilTema(); gambarUlangSemua();
+    };
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { tampilTema(); gambarUlangSemua(); });
+    function gambarUlangSemua() { if (dataGrafik) gambarGrafik(dataGrafik); }
+    tampilTema();
+
+    // ---------- navigasi ----------
+    const JUDUL = {
+      pantau: ["Pemantauan", "Kepadatan parkiran motor dari foto otomatis ESP32-CAM"],
+      live: ["Live Kamera", "Pantau area parkir hampir secara langsung"],
+      tahap: ["Tahap Pengolahan", "Hasil setiap tahap pipeline pada foto terakhir"],
+      grid: ["Atur Grid", "Tandai zona parkir dan sel virtual"],
+      label: ["Label & Evaluasi", "Label acuan kebenaran dan perbandingan skenario P0–P5"],
+      yolo: ["Model YOLO", "Label kotak, dataset, dan model pembanding"],
+      atur: ["Pengaturan", "Parameter pengolahan citra dan cadangan data"],
+    };
+    function bukaTab(tab) {
+      document.querySelectorAll(".menu button").forEach(x => x.classList.toggle("aktif", x.dataset.tab === tab));
+      document.querySelectorAll(".panel").forEach(p => p.classList.toggle("aktif", p.id === tab));
+      $("judulHal").textContent = JUDUL[tab][0]; $("subHal").textContent = JUDUL[tab][1];
+      if (tab === "grid") muatGrid();
+      if (tab === "label") muatDaftarFoto();
+      if (tab === "yolo") muatYolo();
+      if (tab === "atur") { muatKonfig(); muatDaftarFoto(); }
+      aturLive();
+    }
+    document.querySelectorAll(".menu button").forEach(b => b.onclick = () => bukaTab(b.dataset.tab));
+
+    // ---------- pemantauan ----------
+    const STATUS_ZONA = p => p >= 90 ? ["bad", "Penuh"] : p >= 70 ? ["warn", "Hampir penuh"] : ["good", "Tersedia"];
+    const warnaStatus = p => css("--" + STATUS_ZONA(p)[0]);
+    function formatUmur(d) { if (d == null) return "-"; d = Math.round(d); return d < 60 ? d + " dtk" : d < 3600 ? Math.round(d / 60) + " mnt" : Math.round(d / 3600) + " jam"; }
+    async function perbarui() {
+      try { status = await api("/api/status"); } catch (e) { $("teksKam").textContent = "Server tidak terhubung"; $("dotKam").className = "dot off"; return; }
+      const on = status.kamera_online;
+      $("dotKam").className = "dot " + (on ? "on" : "off");
+      $("teksKam").textContent = on ? "Kamera online" : (status.jumlah_foto ? "Kamera offline" : "Belum ada foto");
+      $("umurFoto").textContent = formatUmur(status.umur_foto_detik);
+      $("jmlFoto").textContent = status.jumlah_foto ? `${status.jumlah_foto} foto tersimpan` : "menunggu foto";
+      const h = status.hasil;
+      $("bannerGrid").classList.toggle("tampil", !!(h && !h.grid_ada));
+      if (!h) { $("metaFoto").textContent = "Menunggu foto pertama dari ESP32-CAM..."; return; }
+      if (versiTampil !== h.versi) {
+        versiTampil = h.versi;
+        $("fotoHasil").src = "/hasil/hasil_terakhir.jpg?v=" + h.versi;
+        document.querySelectorAll("img[data-t]").forEach(i => i.src = `/hasil/tahap_${i.dataset.t}.jpg?v=${h.versi}`);
+        $("tAsli").src = "/foto/" + encodeURIComponent(h.file);
+        muatRiwayat();
+      }
+      $("metaFoto").textContent = new Date(h.waktu).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+      $("kartuZona").innerHTML = h.zona.length ? h.zona.map(z => {
+        const [k, t] = STATUS_ZONA(z.persen); return `
     <div class="zona"><div class="atas"><b>Zona ${esc(z.nama)}</b><span class="lencana ${k}">${t}</span><span class="pct">${z.persen}%</span></div>
     <div class="bar"><div style="width:${z.persen}%;background:${warnaStatus(z.persen)}"></div></div>
-    <div class="meta">${z.terisi} dari ${z.total} sel terisi · sisa ±${z.sisa} motor</div></div>`; }).join("")
-    : '<p class="kecil">Belum ada zona. Atur di menu Atur Grid.</p>';
-  const tot = h.zona.reduce((a,z)=>a+z.total,0), isi = h.zona.reduce((a,z)=>a+z.terisi,0);
-  $("sisaTotal").textContent = tot ? `±${tot-isi}` : "-";
-  $("pctTotal").textContent = tot ? Math.round(isi/tot*100) + "%" : "-";
-  $("pctSub").textContent = tot ? `${isi} dari ${tot} sel` : " ";
-  $("jmlZona").textContent = h.zona.length || "-";
-  $("selSub").textContent = tot ? `${tot} sel virtual` : " ";
-}
+    <div class="meta">${z.terisi} dari ${z.total} sel terisi · sisa ±${z.sisa} motor</div></div>`;
+      }).join("")
+        : '<p class="kecil">Belum ada zona. Atur di menu Atur Grid.</p>';
+      const tot = h.zona.reduce((a, z) => a + z.total, 0), isi = h.zona.reduce((a, z) => a + z.terisi, 0);
+      $("sisaTotal").textContent = tot ? `±${tot - isi}` : "-";
+      $("pctTotal").textContent = tot ? Math.round(isi / tot * 100) + "%" : "-";
+      $("pctSub").textContent = tot ? `${isi} dari ${tot} sel` : " ";
+      $("jmlZona").textContent = h.zona.length || "-";
+      $("selSub").textContent = tot ? `${tot} sel virtual` : " ";
+    }
 
-async function muatRiwayat(){
-  try {
-    const { data } = await api("/api/riwayat?jam=24");
-    const awal = new Date(); awal.setHours(0,0,0,0);
-    gambarGrafik(data.filter(d => new Date(d.waktu) >= awal));
-    const tb = $("tabelRiwayat"); tb.textContent = "";
-    if (!data.length) { tb.innerHTML = '<tr><td colspan="4" class="meta">Belum ada riwayat.</td></tr>'; return; }
-    data.slice(-10).reverse().forEach(d => {
-      const tr = tb.insertRow();
-      tr.insertCell().textContent = new Date(d.waktu).toLocaleTimeString("id-ID", { hour:"2-digit", minute:"2-digit" });
-      tr.insertCell().textContent = Object.entries(d.zona).map(([k,v]) => `${k}: ${v}%`).join(" · ");
-      const c = tr.insertCell(); c.className = "angka"; c.textContent = d.persen + "%";
-      const f = tr.insertCell(); f.className = "meta"; f.textContent = d.file;
+    async function muatRiwayat() {
+      try {
+        const { data } = await api("/api/riwayat?jam=24");
+        const awal = new Date(); awal.setHours(0, 0, 0, 0);
+        gambarGrafik(data.filter(d => new Date(d.waktu) >= awal));
+        const tb = $("tabelRiwayat"); tb.textContent = "";
+        if (!data.length) { tb.innerHTML = '<tr><td colspan="4" class="meta">Belum ada riwayat.</td></tr>'; return; }
+        data.slice(-10).reverse().forEach(d => {
+          const tr = tb.insertRow();
+          tr.insertCell().textContent = new Date(d.waktu).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+          tr.insertCell().textContent = Object.entries(d.zona).map(([k, v]) => `${k}: ${v}%`).join(" · ");
+          const c = tr.insertCell(); c.className = "angka"; c.textContent = d.persen + "%";
+          const f = tr.insertCell(); f.className = "meta"; f.textContent = d.file;
+        });
+      } catch (e) { $("grafik").innerHTML = '<p class="kecil">Riwayat tidak dapat dimuat.</p>'; }
+    }
+    // ---------- grafik (garis per zona, crosshair + tooltip) ----------
+    let dataGrafik = null;
+    const SERI = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6"];
+    function gambarGrafik(data) {
+      dataGrafik = data;
+      const wadah = $("grafik"), leg = $("legenda");
+      if (data.length < 2) { wadah.innerHTML = '<p class="kecil">Grafik muncul setelah ada minimal dua foto hari ini.</p>'; leg.textContent = ""; return; }
+      const W = 1100, H = 260, L = 42, R = 64, T = 12, B = 28;
+      const t = data.map(d => new Date(d.waktu).getTime()), x0 = Math.min(...t), x1 = Math.max(...t, x0 + 600e3);
+      const X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = p => T + (1 - p / 100) * (H - T - B);
+      const zona = [...new Set(data.flatMap(d => Object.keys(d.zona)))].sort();
+      const warna = i => css(SERI[i % SERI.length]), teks2 = css("--text-2");
+      let svg = "";
+      for (let p = 0; p <= 100; p += 25)
+        svg += `<line x1="${L}" x2="${W - R}" y1="${Y(p)}" y2="${Y(p)}" stroke="${p ? css("--grid") : css("--axis")}" stroke-width="1"/><text x="${L - 8}" y="${Y(p) + 4}" font-size="12" text-anchor="end" fill="${teks2}" style="font-variant-numeric:tabular-nums">${p}%</text>`;
+      const langkah = Math.max(1, Math.ceil((x1 - x0) / 3600e3 / 8));
+      const jam0 = new Date(x0); jam0.setMinutes(0, 0, 0);
+      for (let j = jam0.getTime() + 3600e3; j < x1; j += langkah * 3600e3)
+        svg += `<text x="${X(j)}" y="${H - 6}" font-size="12" text-anchor="middle" fill="${teks2}">${String(new Date(j).getHours()).padStart(2, "0")}:00</text>`;
+      zona.forEach((z, i) => {
+        const titik = data.filter(d => z in d.zona).map(d => [X(new Date(d.waktu).getTime()), Y(d.zona[z])]);
+        if (!titik.length) return;
+        svg += `<polyline fill="none" stroke="${warna(i)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${titik.map(p => p.join(",")).join(" ")}"/>`;
+        const a = titik[titik.length - 1];
+        svg += `<circle cx="${a[0]}" cy="${a[1]}" r="4" fill="${warna(i)}" stroke="${css("--surface")}" stroke-width="2"/>`;
+        if (zona.length <= 4) svg += `<text x="${a[0] + 8}" y="${a[1] + 4}" font-size="12" font-weight="600" fill="${css("--text")}">${esc(z)}</text>`;
+      });
+      svg += `<line id="garisSilang" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="${css("--axis")}" stroke-width="1" visibility="hidden"/><rect id="areaHover" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
+      wadah.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Grafik kepadatan per zona hari ini">${svg}</svg>`;
+      leg.textContent = "";
+      zona.forEach((z, i) => { const s = document.createElement("span"), k = document.createElement("i"); k.style.background = warna(i); s.append(k, "Zona " + z); leg.append(s); });
+
+      const svgEl = wadah.querySelector("svg"), garis = $("garisSilang"), tip = $("tooltip");
+      const xs = t.map(X);
+      $("areaHover").addEventListener("pointermove", e => {
+        const r = svgEl.getBoundingClientRect(), vx = (e.clientX - r.left) * W / r.width;
+        let iTerdekat = 0; xs.forEach((x, i) => { if (Math.abs(x - vx) < Math.abs(xs[iTerdekat] - vx)) iTerdekat = i; });
+        const d = data[iTerdekat], gx = xs[iTerdekat];
+        garis.setAttribute("x1", gx); garis.setAttribute("x2", gx); garis.setAttribute("visibility", "visible");
+        tip.textContent = "";
+        const jdl = document.createElement("div"); jdl.className = "t"; jdl.textContent = new Date(d.waktu).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }); tip.append(jdl);
+        zona.forEach((z, i) => {
+          if (!(z in d.zona)) return;
+          const row = document.createElement("div"), k = document.createElement("i"), b = document.createElement("b"), s = document.createElement("span");
+          row.className = "r"; k.style.background = warna(i); b.textContent = d.zona[z] + "%"; s.textContent = "Zona " + z; row.append(k, b, s); tip.append(row);
+        });
+        tip.style.display = "block";
+        const px = r.left + gx * r.width / W + window.scrollX, lebarTip = tip.offsetWidth;
+        tip.style.left = (px + 14 + lebarTip > window.scrollX + document.documentElement.clientWidth ? px - lebarTip - 14 : px + 14) + "px";
+        tip.style.top = (e.clientY + window.scrollY - tip.offsetHeight / 2) + "px";
+      });
+      $("areaHover").addEventListener("pointerleave", () => { garis.setAttribute("visibility", "hidden"); tip.style.display = "none"; });
+    }
+
+    // ---------- live kamera ----------
+    let liveJalan = false, liveUrl = null;
+    const tabLiveAktif = () => $("live").classList.contains("aktif") && document.visibilityState === "visible";
+    function aturLive() { if (tabLiveAktif() && !liveJalan) { liveJalan = true; ambilLive(); } }
+    async function ambilLive() {
+      if (!tabLiveAktif()) { liveJalan = false; $("labelLive").classList.remove("on"); return; }
+      const mulai = Date.now();
+      try {
+        const r = await fetch("/live.jpg?t=" + mulai, { cache: "no-store" });
+        if (r.status === 200) {
+          const umur = parseFloat(r.headers.get("X-Umur-Frame") || "0");
+          const url = URL.createObjectURL(await r.blob());
+          $("fotoLive").src = url; if (liveUrl) URL.revokeObjectURL(liveUrl); liveUrl = url;
+          const segar = umur < 10;
+          $("kosongLive").style.display = "none";
+          $("labelLive").classList.toggle("on", segar);
+          $("metaLive").textContent = segar ? `Diperbarui ${umur.toFixed(1)} detik lalu`
+            : `Kamera belum mengirim gambar baru (terakhir ${Math.round(umur)} detik lalu). Kamera mungkin offline atau baru mulai mengirim.`;
+        } else {
+          $("kosongLive").style.display = "flex";
+          $("metaLive").textContent = "Belum ada gambar live. Pastikan ESP32-CAM menyala dan memakai firmware cloud terbaru.";
+        }
+      } catch (e) {
+        $("labelLive").classList.remove("on");
+        $("metaLive").textContent = "Server tidak terhubung. Mencoba lagi...";
+      }
+      setTimeout(ambilLive, Math.max(300, 1000 - (Date.now() - mulai)));
+    }
+    document.addEventListener("visibilitychange", aturLive);
+
+    $("unggah").onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const fd = new FormData(); fd.append("foto", f);
+      try { await api("/upload", { method: "POST", body: fd }); } catch (err) { alert("Gagal mengunggah: " + err.message); }
+      e.target.value = ""; versiTampil = null; perbarui();
+    };
+
+    // ---------- utilitas kanvas ----------
+    function posisi(ev, kanvas) { const r = kanvas.getBoundingClientRect(); return [(ev.clientX - r.left) * kanvas.width / r.width, (ev.clientY - r.top) * kanvas.height / r.height]; }
+    function skalaHuruf(kanvas) { return Math.max(1, kanvas.width / 900); }
+    function gambarSel(ctx, z, warnaFn) {
+      const b = z.baris, k = z.kolom, cw = z.w / k, ch = z.h / b, s = skalaHuruf(ctx.canvas);
+      for (let r = 0; r < b; r++) for (let c = 0; c < k; c++) {
+        const w = warnaFn ? warnaFn(r, c) : null;
+        if (w) { ctx.fillStyle = w; ctx.fillRect(z.x + c * cw, z.y + r * ch, cw, ch); }
+        ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = s; ctx.strokeRect(z.x + c * cw, z.y + r * ch, cw, ch);
+      }
+      ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 3 * s; ctx.strokeRect(z.x, z.y, z.w, z.h);
+      ctx.font = `600 ${Math.round(14 * s)}px DM Sans, sans-serif`;
+      const teks = "Zona " + z.nama, tw = ctx.measureText(teks).width + 12 * s;
+      ctx.fillStyle = "#1d4ed8"; ctx.fillRect(z.x, z.y - 22 * s, tw, 22 * s);
+      ctx.fillStyle = "#fff"; ctx.fillText(teks, z.x + 6 * s, z.y - 6 * s);
+    }
+    // Seret dengan mouse, pena, atau jari (Pointer Events). onSelesai(x, y, w, h) atau onKlik(px, py).
+    function editorKotak(kanvas, { onGerak, onSelesai, onKlik }) {
+      let awal = null;
+      kanvas.addEventListener("pointerdown", e => { if (!kanvas.width) return; awal = posisi(e, kanvas); kanvas.setPointerCapture(e.pointerId); });
+      kanvas.addEventListener("pointermove", e => { if (awal) onGerak && onGerak(awal, posisi(e, kanvas)); });
+      const akhiri = e => {
+        if (!awal) return; const [a, b] = awal, [c, d] = posisi(e, kanvas); awal = null;
+        const x = Math.min(a, c), y = Math.min(b, d), w = Math.abs(c - a), h = Math.abs(d - b), batas = 8 * skalaHuruf(kanvas);
+        if (w < batas && h < batas) onKlik ? onKlik(a, b) : onSelesai(null); else onSelesai(x, y, w, h);
+      };
+      kanvas.addEventListener("pointerup", akhiri);
+      kanvas.addEventListener("pointercancel", () => { awal = null; onSelesai(null); });
+    }
+
+    // ---------- atur grid ----------
+    const kg = $("kanvasGrid"), cg = kg.getContext("2d"); const imgGrid = new Image();
+    let seretGrid = null;
+    async function muatGrid() {
+      await aman("pesanGrid", async () => {
+        gridData = await api("/api/grid");
+        if (!status || !status.hasil) { tulisPesan("pesanGrid", "Belum ada foto. Kirim foto dari ESP32-CAM atau unggah foto uji dulu."); return; }
+        imgGrid.onload = () => { kg.width = imgGrid.naturalWidth; kg.height = imgGrid.naturalHeight; gambarKanvasGrid(); };
+        imgGrid.src = "/foto/" + encodeURIComponent(status.hasil.file);
+        tabelZona();
+      });
+    }
+    function gambarKanvasGrid() {
+      if (!kg.width) return;
+      cg.drawImage(imgGrid, 0, 0);
+      gridData.zona.forEach(z => gambarSel(cg, z));
+      if (seretGrid) { const [[a, b], [c, d]] = seretGrid; cg.strokeStyle = "#60a5fa"; cg.setLineDash([6, 4]); cg.lineWidth = 2 * skalaHuruf(kg); cg.strokeRect(a, b, c - a, d - b); cg.setLineDash([]); }
+    }
+    editorKotak(kg, {
+      onGerak: (a, b) => { seretGrid = [a, b]; gambarKanvasGrid(); },
+      onSelesai: (x, y, w, h) => {
+        seretGrid = null;
+        if (x != null && w >= 20 && h >= 20) {
+          const nama = String.fromCharCode(65 + gridData.zona.length);
+          gridData.zona.push({ nama, x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h), baris: 2, kolom: Math.max(1, Math.round(w / 70)) });
+          tabelZona();
+        }
+        gambarKanvasGrid();
+      },
     });
-  } catch(e) { $("grafik").innerHTML = '<p class="kecil">Riwayat tidak dapat dimuat.</p>'; }
-}
-// ---------- grafik (garis per zona, crosshair + tooltip) ----------
-let dataGrafik = null;
-const SERI = ["--s1","--s2","--s3","--s4","--s5","--s6"];
-function gambarGrafik(data){
-  dataGrafik = data;
-  const wadah = $("grafik"), leg = $("legenda");
-  if (data.length < 2) { wadah.innerHTML = '<p class="kecil">Grafik muncul setelah ada minimal dua foto hari ini.</p>'; leg.textContent = ""; return; }
-  const W = 1100, H = 260, L = 42, R = 64, T = 12, B = 28;
-  const t = data.map(d => new Date(d.waktu).getTime()), x0 = Math.min(...t), x1 = Math.max(...t, x0 + 600e3);
-  const X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = p => T + (1 - p/100) * (H - T - B);
-  const zona = [...new Set(data.flatMap(d => Object.keys(d.zona)))].sort();
-  const warna = i => css(SERI[i % SERI.length]), teks2 = css("--text-2");
-  let svg = "";
-  for (let p = 0; p <= 100; p += 25)
-    svg += `<line x1="${L}" x2="${W-R}" y1="${Y(p)}" y2="${Y(p)}" stroke="${p ? css("--grid") : css("--axis")}" stroke-width="1"/><text x="${L-8}" y="${Y(p)+4}" font-size="12" text-anchor="end" fill="${teks2}" style="font-variant-numeric:tabular-nums">${p}%</text>`;
-  const langkah = Math.max(1, Math.ceil((x1 - x0) / 3600e3 / 8));
-  const jam0 = new Date(x0); jam0.setMinutes(0,0,0);
-  for (let j = jam0.getTime() + 3600e3; j < x1; j += langkah * 3600e3)
-    svg += `<text x="${X(j)}" y="${H-6}" font-size="12" text-anchor="middle" fill="${teks2}">${String(new Date(j).getHours()).padStart(2,"0")}:00</text>`;
-  zona.forEach((z, i) => {
-    const titik = data.filter(d => z in d.zona).map(d => [X(new Date(d.waktu).getTime()), Y(d.zona[z])]);
-    if (!titik.length) return;
-    svg += `<polyline fill="none" stroke="${warna(i)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${titik.map(p => p.join(",")).join(" ")}"/>`;
-    const a = titik[titik.length - 1];
-    svg += `<circle cx="${a[0]}" cy="${a[1]}" r="4" fill="${warna(i)}" stroke="${css("--surface")}" stroke-width="2"/>`;
-    if (zona.length <= 4) svg += `<text x="${a[0]+8}" y="${a[1]+4}" font-size="12" font-weight="600" fill="${css("--text")}">${esc(z)}</text>`;
-  });
-  svg += `<line id="garisSilang" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="${css("--axis")}" stroke-width="1" visibility="hidden"/><rect id="areaHover" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/>`;
-  wadah.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Grafik kepadatan per zona hari ini">${svg}</svg>`;
-  leg.textContent = "";
-  zona.forEach((z, i) => { const s = document.createElement("span"), k = document.createElement("i"); k.style.background = warna(i); s.append(k, "Zona " + z); leg.append(s); });
-
-  const svgEl = wadah.querySelector("svg"), garis = $("garisSilang"), tip = $("tooltip");
-  const xs = t.map(X);
-  $("areaHover").addEventListener("pointermove", e => {
-    const r = svgEl.getBoundingClientRect(), vx = (e.clientX - r.left) * W / r.width;
-    let iTerdekat = 0; xs.forEach((x, i) => { if (Math.abs(x - vx) < Math.abs(xs[iTerdekat] - vx)) iTerdekat = i; });
-    const d = data[iTerdekat], gx = xs[iTerdekat];
-    garis.setAttribute("x1", gx); garis.setAttribute("x2", gx); garis.setAttribute("visibility", "visible");
-    tip.textContent = "";
-    const jdl = document.createElement("div"); jdl.className = "t"; jdl.textContent = new Date(d.waktu).toLocaleTimeString("id-ID", { hour:"2-digit", minute:"2-digit" }); tip.append(jdl);
-    zona.forEach((z, i) => { if (!(z in d.zona)) return;
-      const row = document.createElement("div"), k = document.createElement("i"), b = document.createElement("b"), s = document.createElement("span");
-      row.className = "r"; k.style.background = warna(i); b.textContent = d.zona[z] + "%"; s.textContent = "Zona " + z; row.append(k, b, s); tip.append(row); });
-    tip.style.display = "block";
-    const px = r.left + gx * r.width / W + window.scrollX, lebarTip = tip.offsetWidth;
-    tip.style.left = (px + 14 + lebarTip > window.scrollX + document.documentElement.clientWidth ? px - lebarTip - 14 : px + 14) + "px";
-    tip.style.top = (e.clientY + window.scrollY - tip.offsetHeight / 2) + "px";
-  });
-  $("areaHover").addEventListener("pointerleave", () => { garis.setAttribute("visibility", "hidden"); tip.style.display = "none"; });
-}
-
-// ---------- live kamera ----------
-let liveJalan = false, liveUrl = null;
-const tabLiveAktif = () => $("live").classList.contains("aktif") && document.visibilityState === "visible";
-function aturLive(){ if (tabLiveAktif() && !liveJalan) { liveJalan = true; ambilLive(); } }
-async function ambilLive(){
-  if (!tabLiveAktif()) { liveJalan = false; $("labelLive").classList.remove("on"); return; }
-  const mulai = Date.now();
-  try {
-    const r = await fetch("/live.jpg?t=" + mulai, { cache:"no-store" });
-    if (r.status === 200) {
-      const umur = parseFloat(r.headers.get("X-Umur-Frame") || "0");
-      const url = URL.createObjectURL(await r.blob());
-      $("fotoLive").src = url; if (liveUrl) URL.revokeObjectURL(liveUrl); liveUrl = url;
-      const segar = umur < 10;
-      $("kosongLive").style.display = "none";
-      $("labelLive").classList.toggle("on", segar);
-      $("metaLive").textContent = segar ? `Diperbarui ${umur.toFixed(1)} detik lalu`
-        : `Kamera belum mengirim gambar baru (terakhir ${Math.round(umur)} detik lalu). Kamera mungkin offline atau baru mulai mengirim.`;
-    } else {
-      $("kosongLive").style.display = "flex";
-      $("metaLive").textContent = "Belum ada gambar live. Pastikan ESP32-CAM menyala dan memakai firmware cloud terbaru.";
-    }
-  } catch(e) {
-    $("labelLive").classList.remove("on");
-    $("metaLive").textContent = "Server tidak terhubung. Mencoba lagi...";
-  }
-  setTimeout(ambilLive, Math.max(300, 1000 - (Date.now() - mulai)));
-}
-document.addEventListener("visibilitychange", aturLive);
-
-$("unggah").onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  const fd = new FormData(); fd.append("foto", f);
-  try { await api("/upload", { method:"POST", body:fd }); } catch(err){ alert("Gagal mengunggah: " + err.message); }
-  e.target.value = ""; versiTampil = null; perbarui();
-};
-
-// ---------- utilitas kanvas ----------
-function posisi(ev, kanvas){ const r = kanvas.getBoundingClientRect(); return [ (ev.clientX - r.left) * kanvas.width / r.width, (ev.clientY - r.top) * kanvas.height / r.height ]; }
-function skalaHuruf(kanvas){ return Math.max(1, kanvas.width / 900); }
-function gambarSel(ctx, z, warnaFn){
-  const b = z.baris, k = z.kolom, cw = z.w / k, ch = z.h / b, s = skalaHuruf(ctx.canvas);
-  for (let r = 0; r < b; r++) for (let c = 0; c < k; c++) {
-    const w = warnaFn ? warnaFn(r, c) : null;
-    if (w) { ctx.fillStyle = w; ctx.fillRect(z.x + c*cw, z.y + r*ch, cw, ch); }
-    ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = s; ctx.strokeRect(z.x + c*cw, z.y + r*ch, cw, ch);
-  }
-  ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 3 * s; ctx.strokeRect(z.x, z.y, z.w, z.h);
-  ctx.font = `600 ${Math.round(14*s)}px DM Sans, sans-serif`;
-  const teks = "Zona " + z.nama, tw = ctx.measureText(teks).width + 12*s;
-  ctx.fillStyle = "#1d4ed8"; ctx.fillRect(z.x, z.y - 22*s, tw, 22*s);
-  ctx.fillStyle = "#fff"; ctx.fillText(teks, z.x + 6*s, z.y - 6*s);
-}
-// Seret dengan mouse, pena, atau jari (Pointer Events). onSelesai(x, y, w, h) atau onKlik(px, py).
-function editorKotak(kanvas, { onGerak, onSelesai, onKlik }){
-  let awal = null;
-  kanvas.addEventListener("pointerdown", e => { if (!kanvas.width) return; awal = posisi(e, kanvas); kanvas.setPointerCapture(e.pointerId); });
-  kanvas.addEventListener("pointermove", e => { if (awal) onGerak && onGerak(awal, posisi(e, kanvas)); });
-  const akhiri = e => {
-    if (!awal) return; const [a,b] = awal, [c,d] = posisi(e, kanvas); awal = null;
-    const x = Math.min(a,c), y = Math.min(b,d), w = Math.abs(c-a), h = Math.abs(d-b), batas = 8 * skalaHuruf(kanvas);
-    if (w < batas && h < batas) onKlik ? onKlik(a, b) : onSelesai(null); else onSelesai(x, y, w, h);
-  };
-  kanvas.addEventListener("pointerup", akhiri);
-  kanvas.addEventListener("pointercancel", () => { awal = null; onSelesai(null); });
-}
-
-// ---------- atur grid ----------
-const kg = $("kanvasGrid"), cg = kg.getContext("2d"); const imgGrid = new Image();
-let seretGrid = null;
-async function muatGrid(){
-  await aman("pesanGrid", async () => {
-    gridData = await api("/api/grid");
-    if (!status || !status.hasil) { tulisPesan("pesanGrid", "Belum ada foto. Kirim foto dari ESP32-CAM atau unggah foto uji dulu."); return; }
-    imgGrid.onload = () => { kg.width = imgGrid.naturalWidth; kg.height = imgGrid.naturalHeight; gambarKanvasGrid(); };
-    imgGrid.src = "/foto/" + encodeURIComponent(status.hasil.file);
-    tabelZona();
-  });
-}
-function gambarKanvasGrid(){
-  if (!kg.width) return;
-  cg.drawImage(imgGrid, 0, 0);
-  gridData.zona.forEach(z => gambarSel(cg, z));
-  if (seretGrid) { const [[a,b],[c,d]] = seretGrid; cg.strokeStyle = "#60a5fa"; cg.setLineDash([6,4]); cg.lineWidth = 2 * skalaHuruf(kg); cg.strokeRect(a, b, c-a, d-b); cg.setLineDash([]); }
-}
-editorKotak(kg, {
-  onGerak: (a, b) => { seretGrid = [a, b]; gambarKanvasGrid(); },
-  onSelesai: (x, y, w, h) => {
-    seretGrid = null;
-    if (x != null && w >= 20 && h >= 20) {
-      const nama = String.fromCharCode(65 + gridData.zona.length);
-      gridData.zona.push({ nama, x:Math.round(x), y:Math.round(y), w:Math.round(w), h:Math.round(h), baris:2, kolom:Math.max(1, Math.round(w / 70)) });
-      tabelZona();
-    }
-    gambarKanvasGrid();
-  },
-});
-function tabelZona(){
-  const tb = $("tabelZona");
-  tb.innerHTML = gridData.zona.map((z,i) => `<tr><td><input value="${esc(z.nama)}" data-i="${i}" data-k="nama" style="width:70px" aria-label="Nama zona"></td>
+    function tabelZona() {
+      const tb = $("tabelZona");
+      tb.innerHTML = gridData.zona.map((z, i) => `<tr><td><input value="${esc(z.nama)}" data-i="${i}" data-k="nama" style="width:70px" aria-label="Nama zona"></td>
     <td><input type="number" min="1" max="20" value="${z.baris}" data-i="${i}" data-k="baris" aria-label="Baris"></td>
     <td><input type="number" min="1" max="40" value="${z.kolom}" data-i="${i}" data-k="kolom" aria-label="Kolom"></td>
-    <td class="angka">${z.baris*z.kolom}</td><td><button class="btn bahaya" data-hapus="${i}" style="padding:5px 10px">Hapus</button></td></tr>`).join("")
-    || '<tr><td colspan="5" class="meta">Belum ada zona. Seret di atas foto untuk membuat zona.</td></tr>';
-  tb.querySelectorAll("input").forEach(inp => inp.onchange = () => {
-    const z = gridData.zona[inp.dataset.i]; z[inp.dataset.k] = inp.dataset.k === "nama" ? inp.value.trim() || z.nama : Math.max(1, parseInt(inp.value) || 1);
-    tabelZona(); gambarKanvasGrid();
-  });
-  tb.querySelectorAll("[data-hapus]").forEach(b => b.onclick = () => { gridData.zona.splice(b.dataset.hapus, 1); tabelZona(); gambarKanvasGrid(); });
-}
-$("simpanGrid").onclick = () => aman("pesanGrid", async () => {
-  gridData.lebar = kg.width; gridData.tinggi = kg.height;
-  await kirimJSON("/api/grid", gridData); tulisPesan("pesanGrid", "Grid tersimpan. Foto terakhir sudah diproses ulang.", "ok"); versiTampil = null; perbarui();
-});
-$("hapusGrid").onclick = () => { if (confirm("Hapus semua zona?")) { gridData.zona = []; tabelZona(); gambarKanvasGrid(); } };
-// ---------- label: pilih foto ----------
-let fotoLabel = null, subAktif = "subSel";
-async function muatDaftarFoto(){
-  try { daftarFoto = await api("/api/foto"); } catch(e) { return; }
-  const opsi = daftarFoto.map(f => `<option value="${esc(f.file)}">${f.berlabel ? "✓ sel " : ""}${f.berkotak ? "▣ kotak " : ""}${esc(f.file)}</option>`).join("")
-    || '<option value="">Belum ada foto</option>';
-  const lama = $("pilihFoto").value;
-  $("pilihFoto").innerHTML = opsi; $("pilihFotoLama").innerHTML = opsi;
-  if (lama && daftarFoto.some(f => f.file === lama)) $("pilihFoto").value = lama;
-  if ($("label").classList.contains("aktif") && daftarFoto.length) bukaFoto($("pilihFoto").value);
-}
-function bukaFoto(nama){ if (!nama) return; fotoLabel = nama; subAktif === "subSel" ? muatLabel(nama) : muatKotak(nama); }
-$("pilihFoto").onchange = e => bukaFoto(e.target.value);
-function geserFoto(arah){
-  const s = $("pilihFoto"), i = s.selectedIndex + arah;
-  if (i >= 0 && i < s.options.length) { s.selectedIndex = i; bukaFoto(s.value); }
-}
-$("fotoSebelum").onclick = () => geserFoto(-1);
-$("fotoSesudah").onclick = () => geserFoto(1);
-document.querySelectorAll(".segmen button").forEach(b => b.onclick = () => {
-  subAktif = b.dataset.sub;
-  document.querySelectorAll(".segmen button").forEach(x => { x.classList.toggle("aktif", x === b); x.setAttribute("aria-selected", x === b); });
-  document.querySelectorAll(".sub").forEach(s => s.classList.toggle("aktif", s.id === subAktif));
-  bukaFoto($("pilihFoto").value);
-});
-
-// ---------- label status sel ----------
-const kl = $("kanvasLabel"), cl = kl.getContext("2d"); const imgLabel = new Image();
-let labelSel = [];
-async function muatLabel(nama){
-  await aman("pesanLabel", async () => {
-    gridData = await api("/api/grid");
-    if (!gridData.zona.length) { tulisPesan("pesanLabel", "Atur grid dulu di menu Atur Grid."); return; }
-    const ada = await api("/api/label/" + encodeURIComponent(nama));
-    if (ada) labelSel = ada; else { const p = await api("/api/prediksi/" + encodeURIComponent(nama)); labelSel = p.sel.map(s => s.terisi ? 1 : 0); }
-    tulisPesan("pesanLabel", ada ? "Label tersimpan dimuat." : "Label awal dari prediksi sistem. Perbaiki lalu simpan.");
-    imgLabel.onload = () => { kl.width = imgLabel.naturalWidth; kl.height = imgLabel.naturalHeight; gambarLabel(); };
-    imgLabel.src = "/foto/" + encodeURIComponent(nama);
-  });
-}
-function skalaZona(z, kanvas){ const sx = kanvas.width / (gridData.lebar || kanvas.width), sy = kanvas.height / (gridData.tinggi || kanvas.height); return { ...z, x:z.x*sx, y:z.y*sy, w:z.w*sx, h:z.h*sy }; }
-function gambarLabel(){
-  cl.drawImage(imgLabel, 0, 0); let i = 0;
-  gridData.zona.forEach(z0 => gambarSel(cl, skalaZona(z0, kl), () => labelSel[i++] ? "rgba(220,38,38,.45)" : "rgba(22,163,74,.35)"));
-}
-kl.addEventListener("click", e => {
-  const [px, py] = posisi(e, kl); let i = 0;
-  for (const z0 of gridData.zona) { const z = skalaZona(z0, kl), cw = z.w / z.kolom, ch = z.h / z.baris;
-    for (let r = 0; r < z.baris; r++) for (let c = 0; c < z.kolom; c++, i++)
-      if (px >= z.x + c*cw && px < z.x + (c+1)*cw && py >= z.y + r*ch && py < z.y + (r+1)*ch) { labelSel[i] = labelSel[i] ? 0 : 1; gambarLabel(); return; } }
-});
-$("semuaKosong").onclick = () => { labelSel = labelSel.map(() => 0); gambarLabel(); };
-$("simpanLabel").onclick = () => aman("pesanLabel", async () => {
-  if (!fotoLabel) return;
-  const r = await kirimJSON("/api/label", { file:fotoLabel, sel:labelSel });
-  tulisPesan("pesanLabel", `Label tersimpan. Total ${r.jumlah_foto_berlabel} foto berlabel.`, "ok"); muatDaftarFoto();
-});
-
-// ---------- label kotak motor (YOLO) ----------
-const kk = $("kanvasKotak"), ck = kk.getContext("2d"); const imgKotak = new Image();
-let kotak = [], kotakPilih = -1, seretKotak = null, kotakBerubah = false;
-async function muatKotak(nama){
-  await aman("pesanKotak", async () => {
-    const ada = await api("/api/kotak/" + encodeURIComponent(nama));
-    kotak = ada || []; kotakPilih = -1; kotakBerubah = false; pilihKotak(-1);
-    imgKotak.onload = async () => {
-      kk.width = imgKotak.naturalWidth; kk.height = imgKotak.naturalHeight; gambarKotak();
-      if (ada) tulisPesan("pesanKotak", `Label tersimpan dimuat (${kotak.length} kotak).`);
-      else await isiDariYolo(true);
-    };
-    imgKotak.src = "/foto/" + encodeURIComponent(nama);
-  });
-}
-async function isiDariYolo(otomatis){
-  const r = await api("/api/yolo/prediksi/" + encodeURIComponent(fotoLabel));
-  if (!r.ok) { tulisPesan("pesanKotak", otomatis ? "Belum ada label. " + r.pesan : r.pesan, otomatis ? "" : "galat"); return; }
-  kotak = r.kotak; kotakPilih = -1; kotakBerubah = true; pilihKotak(-1); gambarKotak();
-  tulisPesan("pesanKotak", `${kotak.length} motor terdeteksi YOLO. Periksa, perbaiki, lalu simpan.`);
-}
-function gambarKotak(){
-  if (!kk.width) return;
-  const s = skalaHuruf(kk);
-  ck.drawImage(imgKotak, 0, 0);
-  kotak.forEach((b, i) => {
-    const pilih = i === kotakPilih;
-    ck.fillStyle = pilih ? "rgba(250,204,21,.25)" : "rgba(59,130,246,.12)"; ck.fillRect(...b);
-    ck.strokeStyle = pilih ? "#facc15" : "#3b82f6"; ck.lineWidth = (pilih ? 3 : 2) * s; ck.strokeRect(...b);
-    ck.font = `600 ${Math.round(12*s)}px DM Sans, sans-serif`;
-    const t = String(i + 1), tw = ck.measureText(t).width + 8*s;
-    ck.fillStyle = pilih ? "#facc15" : "#3b82f6"; ck.fillRect(b[0], b[1] - 16*s, tw, 16*s);
-    ck.fillStyle = pilih ? "#111" : "#fff"; ck.fillText(t, b[0] + 4*s, b[1] - 4*s);
-  });
-  if (seretKotak) { const [[a,b],[c,d]] = seretKotak; ck.strokeStyle = "#facc15"; ck.setLineDash([6,4]); ck.lineWidth = 2*s; ck.strokeRect(a, b, c-a, d-b); ck.setLineDash([]); }
-}
-function pilihKotak(i){ kotakPilih = i; $("hapusKotak").disabled = i < 0; gambarKotak(); }
-function hapusKotakTerpilih(){ if (kotakPilih < 0) return; kotak.splice(kotakPilih, 1); kotakBerubah = true; pilihKotak(-1); tulisPesan("pesanKotak", `${kotak.length} kotak (belum disimpan).`); }
-editorKotak(kk, {
-  onGerak: (a, b) => { seretKotak = [a, b]; gambarKotak(); },
-  onSelesai: (x, y, w, h) => {
-    seretKotak = null;
-    if (x != null) { kotak.push([Math.round(x), Math.round(y), Math.round(w), Math.round(h)]); kotakBerubah = true; pilihKotak(kotak.length - 1); tulisPesan("pesanKotak", `${kotak.length} kotak (belum disimpan).`); }
-    else gambarKotak();
-  },
-  onKlik: (px, py) => {
-    seretKotak = null;
-    // Kotak terkecil yang memuat titik klik (supaya kotak bertumpuk tetap bisa dipilih).
-    let terpilih = -1, luas = Infinity;
-    kotak.forEach(([x, y, w, h], i) => { if (px >= x && px <= x + w && py >= y && py <= y + h && w * h < luas) { terpilih = i; luas = w * h; } });
-    pilihKotak(terpilih);
-  },
-});
-document.addEventListener("keydown", e => {
-  if (subAktif !== "subKotak" || !$("label").classList.contains("aktif") || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
-  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); hapusKotakTerpilih(); }
-  if (e.key === "Escape") pilihKotak(-1);
-});
-$("hapusKotak").onclick = hapusKotakTerpilih;
-$("kosongkanKotak").onclick = () => { if (!kotak.length || confirm("Hapus semua kotak di foto ini?")) { kotak = []; kotakBerubah = true; pilihKotak(-1); tulisPesan("pesanKotak", "Semua kotak dihapus (belum disimpan)."); } };
-$("isiYolo").onclick = () => aman("pesanKotak", async () => {
-  if (kotakBerubah && kotak.length && !confirm("Ganti kotak yang ada dengan hasil YOLO?")) return;
-  tulisPesan("pesanKotak", "Menjalankan YOLO..."); await isiDariYolo(false);
-});
-$("simpanKotak").onclick = () => aman("pesanKotak", async () => {
-  if (!fotoLabel) return;
-  const r = await kirimJSON("/api/kotak", { file:fotoLabel, kotak });
-  kotakBerubah = false;
-  tulisPesan("pesanKotak", `Tersimpan (${kotak.length} kotak). Total ${r.foto_berkotak} foto berlabel kotak.`, "ok"); muatDaftarFoto();
-});
-
-// ---------- evaluasi ----------
-const KET = { P0:"Grayscale + Sobel", P1:"P0 + CLAHE", P2:"P1 + Gaussian", P3:"P0 + morfologi", P4:"Semua tahap", P5:"YOLO (deteksi motor)" };
-$("hitungEval").onclick = () => aman("pesanEval", async () => {
-  tulisPesan("pesanEval", "Menghitung... (P5 bisa butuh beberapa detik per foto saat pertama kali)");
-  $("hitungEval").disabled = true;
-  try {
-    const r = await api("/api/evaluasi");
-    if (!r.ok) { tulisPesan("pesanEval", r.pesan); return; }
-    const sel = Object.values(r.hasil)[0].jumlah_sel;
-    tulisPesan("pesanEval", `Dari ${r.jumlah_foto} foto berlabel (${sel} sel).` + (r.pesan_yolo ? " " + r.pesan_yolo : ""));
-    const terbaik = Math.max(...Object.values(r.hasil).map(h => h.terbaik.akurasi));
-    const tb = $("tabelEval"); tb.textContent = "";
-    Object.entries(r.hasil).forEach(([k, h]) => {
-      const tr = tb.insertRow(); if (h.terbaik.akurasi === terbaik) tr.className = "terbaik";
-      const kol = [[`<b>${k}</b>`], [esc(KET[k] || k) + (k === "P5" && r.yolo && r.yolo.nama ? `<div class="meta">${esc(r.yolo.nama)}</div>` : "")],
-        [h.ambang_kini.akurasi + "%", 1], [h.ambang_kini.precision + "%", 1], [h.ambang_kini.recall + "%", 1], [h.ambang_terbaik, 1], [`<b>${h.terbaik.akurasi}%</b>`, 1]];
-      kol.forEach(([isi, angka]) => { const c = tr.insertCell(); c.innerHTML = isi; if (angka) c.className = "angka"; });
+    <td class="angka">${z.baris * z.kolom}</td><td><button class="btn bahaya" data-hapus="${i}" style="padding:5px 10px">Hapus</button></td></tr>`).join("")
+        || '<tr><td colspan="5" class="meta">Belum ada zona. Seret di atas foto untuk membuat zona.</td></tr>';
+      tb.querySelectorAll("input").forEach(inp => inp.onchange = () => {
+        const z = gridData.zona[inp.dataset.i]; z[inp.dataset.k] = inp.dataset.k === "nama" ? inp.value.trim() || z.nama : Math.max(1, parseInt(inp.value) || 1);
+        tabelZona(); gambarKanvasGrid();
+      });
+      tb.querySelectorAll("[data-hapus]").forEach(b => b.onclick = () => { gridData.zona.splice(b.dataset.hapus, 1); tabelZona(); gambarKanvasGrid(); });
+    }
+    $("simpanGrid").onclick = () => aman("pesanGrid", async () => {
+      gridData.lebar = kg.width; gridData.tinggi = kg.height;
+      await kirimJSON("/api/grid", gridData); tulisPesan("pesanGrid", "Grid tersimpan. Foto terakhir sudah diproses ulang.", "ok"); versiTampil = null; perbarui();
     });
-  } finally { $("hitungEval").disabled = false; }
-});
+    $("hapusGrid").onclick = () => { if (confirm("Hapus semua zona?")) { gridData.zona = []; tabelZona(); gambarKanvasGrid(); } };
+    // ---------- label: pilih foto ----------
+    let fotoLabel = null, subAktif = "subSel";
+    async function muatDaftarFoto() {
+      try { daftarFoto = await api("/api/foto"); } catch (e) { return; }
+      const opsi = daftarFoto.map(f => `<option value="${esc(f.file)}">${f.berlabel ? "✓ sel " : ""}${f.berkotak ? "▣ kotak " : ""}${esc(f.file)}</option>`).join("")
+        || '<option value="">Belum ada foto</option>';
+      const lama = $("pilihFoto").value;
+      $("pilihFoto").innerHTML = opsi; $("pilihFotoLama").innerHTML = opsi;
+      if (lama && daftarFoto.some(f => f.file === lama)) $("pilihFoto").value = lama;
+      if ($("label").classList.contains("aktif") && daftarFoto.length) bukaFoto($("pilihFoto").value);
+    }
+    function bukaFoto(nama) { if (!nama) return; fotoLabel = nama; subAktif === "subSel" ? muatLabel(nama) : muatKotak(nama); }
+    $("pilihFoto").onchange = e => bukaFoto(e.target.value);
+    function geserFoto(arah) {
+      const s = $("pilihFoto"), i = s.selectedIndex + arah;
+      if (i >= 0 && i < s.options.length) { s.selectedIndex = i; bukaFoto(s.value); }
+    }
+    $("fotoSebelum").onclick = () => geserFoto(-1);
+    $("fotoSesudah").onclick = () => geserFoto(1);
+    document.querySelectorAll(".segmen button").forEach(b => b.onclick = () => {
+      subAktif = b.dataset.sub;
+      document.querySelectorAll(".segmen button").forEach(x => { x.classList.toggle("aktif", x === b); x.setAttribute("aria-selected", x === b); });
+      document.querySelectorAll(".sub").forEach(s => s.classList.toggle("aktif", s.id === subAktif));
+      bukaFoto($("pilihFoto").value);
+    });
 
-// ---------- model YOLO ----------
-async function muatYolo(){
-  try {
-    const y = await api("/api/yolo/info");
-    $("yNama").textContent = y.model_ada ? y.nama : "Belum ada";
-    $("yUkuran").textContent = y.ukuran_mb ? y.ukuran_mb + " MB" : "-";
-    $("yFoto").textContent = y.foto_berkotak; $("yKotak").textContent = y.jumlah_kotak;
-    $("lencanaModel").innerHTML = !y.model_ada ? '<span class="lencana bad">Tidak ada model</span>'
-      : y.sumber === "kustom" ? '<span class="lencana good">Hasil latih sendiri</span>' : '<span class="lencana warn">Pra-latih (belum dilatih ulang)</span>';
-  } catch(e) { $("yNama").textContent = "Tidak dapat dimuat"; }
-}
-$("keLabelKotak").onclick = () => { bukaTab("label"); document.querySelector('.segmen button[data-sub="subKotak"]').click(); };
-async function unduhFile(url, namaBawaan, idPesan){
-  await aman(idPesan, async () => {
-    tulisPesan(idPesan, "Menyiapkan...");
-    const r = await api(url);
-    const nama = (r.headers.get("Content-Disposition") || "").match(/filename="?([^";]+)/)?.[1] || namaBawaan;
-    const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = nama; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    tulisPesan(idPesan, "Terunduh: " + nama, "ok");
-  });
-}
-$("unduhDataset").onclick = () => unduhFile("/api/yolo/dataset.zip", "dataset_parkir.zip", "pesanDataset");
-$("unduhModel").onclick = () => unduhFile("/api/yolo/model", "yolo.onnx", "pesanModel");
-$("unggahModel").onchange = e => aman("pesanModel", async () => {
-  const f = e.target.files[0]; if (!f) return;
-  tulisPesan("pesanModel", `Mengunggah dan menguji ${f.name} (${(f.size/1e6).toFixed(1)} MB)...`);
-  const fd = new FormData(); fd.append("model", f);
-  try { await api("/api/yolo/model", { method:"POST", body:fd }); tulisPesan("pesanModel", "Model terpasang dan lolos uji.", "ok"); muatYolo(); }
-  finally { e.target.value = ""; }
-});
+    // ---------- label status sel ----------
+    const kl = $("kanvasLabel"), cl = kl.getContext("2d"); const imgLabel = new Image();
+    let labelSel = [];
+    async function muatLabel(nama) {
+      await aman("pesanLabel", async () => {
+        gridData = await api("/api/grid");
+        if (!gridData.zona.length) { tulisPesan("pesanLabel", "Atur grid dulu di menu Atur Grid."); return; }
+        const ada = await api("/api/label/" + encodeURIComponent(nama));
+        if (ada) labelSel = ada; else { const p = await api("/api/prediksi/" + encodeURIComponent(nama)); labelSel = p.sel.map(s => s.terisi ? 1 : 0); }
+        tulisPesan("pesanLabel", ada ? "Label tersimpan dimuat." : "Label awal dari prediksi sistem. Perbaiki lalu simpan.");
+        imgLabel.onload = () => { kl.width = imgLabel.naturalWidth; kl.height = imgLabel.naturalHeight; gambarLabel(); };
+        imgLabel.src = "/foto/" + encodeURIComponent(nama);
+      });
+    }
+    function skalaZona(z, kanvas) { const sx = kanvas.width / (gridData.lebar || kanvas.width), sy = kanvas.height / (gridData.tinggi || kanvas.height); return { ...z, x: z.x * sx, y: z.y * sy, w: z.w * sx, h: z.h * sy }; }
+    function gambarLabel() {
+      cl.drawImage(imgLabel, 0, 0); let i = 0;
+      gridData.zona.forEach(z0 => gambarSel(cl, skalaZona(z0, kl), () => labelSel[i++] ? "rgba(220,38,38,.45)" : "rgba(22,163,74,.35)"));
+    }
+    kl.addEventListener("click", e => {
+      const [px, py] = posisi(e, kl); let i = 0;
+      for (const z0 of gridData.zona) {
+        const z = skalaZona(z0, kl), cw = z.w / z.kolom, ch = z.h / z.baris;
+        for (let r = 0; r < z.baris; r++) for (let c = 0; c < z.kolom; c++, i++)
+          if (px >= z.x + c * cw && px < z.x + (c + 1) * cw && py >= z.y + r * ch && py < z.y + (r + 1) * ch) { labelSel[i] = labelSel[i] ? 0 : 1; gambarLabel(); return; }
+      }
+    });
+    $("semuaKosong").onclick = () => { labelSel = labelSel.map(() => 0); gambarLabel(); };
+    $("simpanLabel").onclick = () => aman("pesanLabel", async () => {
+      if (!fotoLabel) return;
+      const r = await kirimJSON("/api/label", { file: fotoLabel, sel: labelSel });
+      tulisPesan("pesanLabel", `Label tersimpan. Total ${r.jumlah_foto_berlabel} foto berlabel.`, "ok"); muatDaftarFoto();
+    });
 
-// ---------- pengaturan ----------
-const PARAM = [
-  ["Pipeline pengolahan citra (P0–P4)"],
-  ["ambang", "Ambang rasio tepi", "Sel dianggap terisi jika rasio piksel tepi di atas nilai ini (0–1)", 0.01],
-  ["clahe_clip", "CLAHE clip limit", "Makin besar, kontras lokal makin kuat", 0.5],
-  ["clahe_tile", "CLAHE tile grid", "Jumlah potongan per sisi gambar", 1],
-  ["d0", "Gaussian D0", "Cutoff low-pass; makin kecil, gambar makin halus", 5],
-  ["kernel_open", "Kernel opening", "Ukuran structuring element untuk membuang bintik", 1],
-  ["kernel_close", "Kernel closing", "Ukuran structuring element untuk menyatukan tepi motor", 1],
-  ["margin", "Margin sel", "Bagian tepi sel yang diabaikan (0–0.3)", 0.01],
-  ["YOLO (P5)"],
-  ["yolo_conf", "Skor minimal YOLO", "Kotak dengan skor di bawah ini diabaikan (0–1)", 0.05],
-  ["ambang_yolo", "Ambang cakupan sel", "Sel terisi jika bagian sel yang tertutup kotak motor di atas nilai ini (0–1)", 0.05],
-];
-async function muatKonfig(){
-  await aman("pesanKonfig", async () => {
-    const k = await api("/api/konfig");
-    $("formKonfig").innerHTML = PARAM.map(([id, nama, ket, step]) => nama === undefined ? `<div class="judul-grup">${esc(id)}</div>`
-      : `<label for="k_${id}">${esc(nama)}</label><input type="number" id="k_${id}" step="${step}" value="${k[id]}"><span class="meta kecil-form">${esc(ket)}</span>`).join("");
-  });
-}
-$("simpanKonfig").onclick = () => aman("pesanKonfig", async () => {
-  const isi = {}; PARAM.forEach(([id, nama]) => { if (nama !== undefined) isi[id] = parseFloat($("k_" + id).value); });
-  await kirimJSON("/api/konfig", isi); tulisPesan("pesanKonfig", "Tersimpan dan foto terakhir diproses ulang.", "ok"); versiTampil = null; perbarui();
-});
-$("prosesLama").onclick = async () => {
-  const f = $("pilihFotoLama").value; if (!f) return;
-  try { await api("/api/proses/" + encodeURIComponent(f), { method:"POST" }); versiTampil = null; await perbarui(); bukaTab("pantau"); }
-  catch(e) { alert("Gagal: " + e.message); }
-};
-$("unduhData").onclick = () => aman("pesanData", async () => {
-  const d = await api("/api/ekspor");
-  const unduh = (nama, isi) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(isi, null, 2)], {type:"application/json"})); a.download = nama; a.click(); };
-  unduh("grid.json", d.grid); unduh("konfig.json", d.konfig); unduh("label.json", d.label); unduh("kotak.json", d.kotak);
-  tulisPesan("pesanData", "4 file cadangan terunduh.", "ok");
-});
-$("lupaKunci").onclick = () => { try { localStorage.removeItem("spv_kunci"); } catch(e) {} window._kunci = ""; tulisPesan("pesanData", "Kunci admin dihapus dari browser ini.", "ok"); };
+    // ---------- label kotak motor (YOLO) ----------
+    const kk = $("kanvasKotak"), ck = kk.getContext("2d"); const imgKotak = new Image();
+    let kotak = [], kotakPilih = -1, seretKotak = null, kotakBerubah = false;
+    async function muatKotak(nama) {
+      await aman("pesanKotak", async () => {
+        const ada = await api("/api/kotak/" + encodeURIComponent(nama));
+        kotak = ada || []; kotakPilih = -1; kotakBerubah = false; pilihKotak(-1);
+        imgKotak.onload = async () => {
+          kk.width = imgKotak.naturalWidth; kk.height = imgKotak.naturalHeight; gambarKotak();
+          if (ada) tulisPesan("pesanKotak", `Label tersimpan dimuat (${kotak.length} kotak).`);
+          else await isiDariYolo(true);
+        };
+        imgKotak.src = "/foto/" + encodeURIComponent(nama);
+      });
+    }
+    async function isiDariYolo(otomatis) {
+      const r = await api("/api/yolo/prediksi/" + encodeURIComponent(fotoLabel));
+      if (!r.ok) { tulisPesan("pesanKotak", otomatis ? "Belum ada label. " + r.pesan : r.pesan, otomatis ? "" : "galat"); return; }
+      kotak = r.kotak; kotakPilih = -1; kotakBerubah = true; pilihKotak(-1); gambarKotak();
+      tulisPesan("pesanKotak", `${kotak.length} motor terdeteksi YOLO. Periksa, perbaiki, lalu simpan.`);
+    }
+    function gambarKotak() {
+      if (!kk.width) return;
+      const s = skalaHuruf(kk);
+      ck.drawImage(imgKotak, 0, 0);
+      kotak.forEach((b, i) => {
+        const pilih = i === kotakPilih;
+        ck.fillStyle = pilih ? "rgba(250,204,21,.25)" : "rgba(59,130,246,.12)"; ck.fillRect(...b);
+        ck.strokeStyle = pilih ? "#facc15" : "#3b82f6"; ck.lineWidth = (pilih ? 3 : 2) * s; ck.strokeRect(...b);
+        ck.font = `600 ${Math.round(12 * s)}px DM Sans, sans-serif`;
+        const t = String(i + 1), tw = ck.measureText(t).width + 8 * s;
+        ck.fillStyle = pilih ? "#facc15" : "#3b82f6"; ck.fillRect(b[0], b[1] - 16 * s, tw, 16 * s);
+        ck.fillStyle = pilih ? "#111" : "#fff"; ck.fillText(t, b[0] + 4 * s, b[1] - 4 * s);
+      });
+      if (seretKotak) { const [[a, b], [c, d]] = seretKotak; ck.strokeStyle = "#facc15"; ck.setLineDash([6, 4]); ck.lineWidth = 2 * s; ck.strokeRect(a, b, c - a, d - b); ck.setLineDash([]); }
+    }
+    function pilihKotak(i) { kotakPilih = i; $("hapusKotak").disabled = i < 0; gambarKotak(); }
+    function hapusKotakTerpilih() { if (kotakPilih < 0) return; kotak.splice(kotakPilih, 1); kotakBerubah = true; pilihKotak(-1); tulisPesan("pesanKotak", `${kotak.length} kotak (belum disimpan).`); }
+    editorKotak(kk, {
+      onGerak: (a, b) => { seretKotak = [a, b]; gambarKotak(); },
+      onSelesai: (x, y, w, h) => {
+        seretKotak = null;
+        if (x != null) { kotak.push([Math.round(x), Math.round(y), Math.round(w), Math.round(h)]); kotakBerubah = true; pilihKotak(kotak.length - 1); tulisPesan("pesanKotak", `${kotak.length} kotak (belum disimpan).`); }
+        else gambarKotak();
+      },
+      onKlik: (px, py) => {
+        seretKotak = null;
+        // Kotak terkecil yang memuat titik klik (supaya kotak bertumpuk tetap bisa dipilih).
+        let terpilih = -1, luas = Infinity;
+        kotak.forEach(([x, y, w, h], i) => { if (px >= x && px <= x + w && py >= y && py <= y + h && w * h < luas) { terpilih = i; luas = w * h; } });
+        pilihKotak(terpilih);
+      },
+    });
+    document.addEventListener("keydown", e => {
+      if (subAktif !== "subKotak" || !$("label").classList.contains("aktif") || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); hapusKotakTerpilih(); }
+      if (e.key === "Escape") pilihKotak(-1);
+    });
+    $("hapusKotak").onclick = hapusKotakTerpilih;
+    $("kosongkanKotak").onclick = () => { if (!kotak.length || confirm("Hapus semua kotak di foto ini?")) { kotak = []; kotakBerubah = true; pilihKotak(-1); tulisPesan("pesanKotak", "Semua kotak dihapus (belum disimpan)."); } };
+    $("isiYolo").onclick = () => aman("pesanKotak", async () => {
+      if (kotakBerubah && kotak.length && !confirm("Ganti kotak yang ada dengan hasil YOLO?")) return;
+      tulisPesan("pesanKotak", "Menjalankan YOLO..."); await isiDariYolo(false);
+    });
+    $("simpanKotak").onclick = () => aman("pesanKotak", async () => {
+      if (!fotoLabel) return;
+      const r = await kirimJSON("/api/kotak", { file: fotoLabel, kotak });
+      kotakBerubah = false;
+      tulisPesan("pesanKotak", `Tersimpan (${kotak.length} kotak). Total ${r.foto_berkotak} foto berlabel kotak.`, "ok"); muatDaftarFoto();
+    });
 
-perbarui();
-setInterval(perbarui, 5000);
-</script>
+    // ---------- evaluasi ----------
+    const KET = { P0: "Grayscale + Sobel", P1: "P0 + CLAHE", P2: "P1 + Gaussian", P3: "P0 + morfologi", P4: "Semua tahap", P5: "YOLO (deteksi motor)" };
+    $("hitungEval").onclick = () => aman("pesanEval", async () => {
+      tulisPesan("pesanEval", "Menghitung... (P5 bisa butuh beberapa detik per foto saat pertama kali)");
+      $("hitungEval").disabled = true;
+      try {
+        const r = await api("/api/evaluasi");
+        if (!r.ok) { tulisPesan("pesanEval", r.pesan); return; }
+        const sel = Object.values(r.hasil)[0].jumlah_sel;
+        tulisPesan("pesanEval", `Dari ${r.jumlah_foto} foto berlabel (${sel} sel).` + (r.pesan_yolo ? " " + r.pesan_yolo : ""));
+        const terbaik = Math.max(...Object.values(r.hasil).map(h => h.terbaik.akurasi));
+        const tb = $("tabelEval"); tb.textContent = "";
+        Object.entries(r.hasil).forEach(([k, h]) => {
+          const tr = tb.insertRow(); if (h.terbaik.akurasi === terbaik) tr.className = "terbaik";
+          const kol = [[`<b>${k}</b>`], [esc(KET[k] || k) + (k === "P5" && r.yolo && r.yolo.nama ? `<div class="meta">${esc(r.yolo.nama)}</div>` : "")],
+          [h.ambang_kini.akurasi + "%", 1], [h.ambang_kini.precision + "%", 1], [h.ambang_kini.recall + "%", 1], [h.ambang_terbaik, 1], [`<b>${h.terbaik.akurasi}%</b>`, 1]];
+          kol.forEach(([isi, angka]) => { const c = tr.insertCell(); c.innerHTML = isi; if (angka) c.className = "angka"; });
+        });
+      } finally { $("hitungEval").disabled = false; }
+    });
+
+    // ---------- model YOLO ----------
+    async function muatYolo() {
+      try {
+        const y = await api("/api/yolo/info");
+        $("yNama").textContent = y.model_ada ? y.nama : "Belum ada";
+        $("yUkuran").textContent = y.ukuran_mb ? y.ukuran_mb + " MB" : "-";
+        $("yFoto").textContent = y.foto_berkotak; $("yKotak").textContent = y.jumlah_kotak;
+        $("lencanaModel").innerHTML = !y.model_ada ? '<span class="lencana bad">Tidak ada model</span>'
+          : y.sumber === "kustom" ? '<span class="lencana good">Hasil latih sendiri</span>' : '<span class="lencana warn">Pra-latih (belum dilatih ulang)</span>';
+      } catch (e) { $("yNama").textContent = "Tidak dapat dimuat"; }
+    }
+    $("keLabelKotak").onclick = () => { bukaTab("label"); document.querySelector('.segmen button[data-sub="subKotak"]').click(); };
+    async function unduhFile(url, namaBawaan, idPesan) {
+      await aman(idPesan, async () => {
+        tulisPesan(idPesan, "Menyiapkan...");
+        const r = await api(url);
+        const nama = (r.headers.get("Content-Disposition") || "").match(/filename="?([^";]+)/)?.[1] || namaBawaan;
+        const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = nama; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        tulisPesan(idPesan, "Terunduh: " + nama, "ok");
+      });
+    }
+    $("unduhDataset").onclick = () => unduhFile("/api/yolo/dataset.zip", "dataset_parkir.zip", "pesanDataset");
+    $("unduhModel").onclick = () => unduhFile("/api/yolo/model", "yolo.onnx", "pesanModel");
+    $("unggahModel").onchange = e => aman("pesanModel", async () => {
+      const f = e.target.files[0]; if (!f) return;
+      tulisPesan("pesanModel", `Mengunggah dan menguji ${f.name} (${(f.size / 1e6).toFixed(1)} MB)...`);
+      const fd = new FormData(); fd.append("model", f);
+      try { await api("/api/yolo/model", { method: "POST", body: fd }); tulisPesan("pesanModel", "Model terpasang dan lolos uji.", "ok"); muatYolo(); }
+      finally { e.target.value = ""; }
+    });
+
+    // ---------- pengaturan ----------
+    const PARAM = [
+      ["Pipeline pengolahan citra (P0–P4)"],
+      ["ambang", "Ambang rasio tepi", "Sel dianggap terisi jika rasio piksel tepi di atas nilai ini (0–1)", 0.01],
+      ["clahe_clip", "CLAHE clip limit", "Makin besar, kontras lokal makin kuat", 0.5],
+      ["clahe_tile", "CLAHE tile grid", "Jumlah potongan per sisi gambar", 1],
+      ["d0", "Gaussian D0", "Cutoff low-pass; makin kecil, gambar makin halus", 5],
+      ["kernel_open", "Kernel opening", "Ukuran structuring element untuk membuang bintik", 1],
+      ["kernel_close", "Kernel closing", "Ukuran structuring element untuk menyatukan tepi motor", 1],
+      ["margin", "Margin sel", "Bagian tepi sel yang diabaikan (0–0.3)", 0.01],
+      ["YOLO (P5)"],
+      ["yolo_conf", "Skor minimal YOLO", "Kotak dengan skor di bawah ini diabaikan (0–1)", 0.05],
+      ["ambang_yolo", "Ambang cakupan sel", "Sel terisi jika bagian sel yang tertutup kotak motor di atas nilai ini (0–1)", 0.05],
+    ];
+    async function muatKonfig() {
+      await aman("pesanKonfig", async () => {
+        const k = await api("/api/konfig");
+        $("formKonfig").innerHTML = PARAM.map(([id, nama, ket, step]) => nama === undefined ? `<div class="judul-grup">${esc(id)}</div>`
+          : `<label for="k_${id}">${esc(nama)}</label><input type="number" id="k_${id}" step="${step}" value="${k[id]}"><span class="meta kecil-form">${esc(ket)}</span>`).join("");
+      });
+    }
+    $("simpanKonfig").onclick = () => aman("pesanKonfig", async () => {
+      const isi = {}; PARAM.forEach(([id, nama]) => { if (nama !== undefined) isi[id] = parseFloat($("k_" + id).value); });
+      await kirimJSON("/api/konfig", isi); tulisPesan("pesanKonfig", "Tersimpan dan foto terakhir diproses ulang.", "ok"); versiTampil = null; perbarui();
+    });
+    $("prosesLama").onclick = async () => {
+      const f = $("pilihFotoLama").value; if (!f) return;
+      try { await api("/api/proses/" + encodeURIComponent(f), { method: "POST" }); versiTampil = null; await perbarui(); bukaTab("pantau"); }
+      catch (e) { alert("Gagal: " + e.message); }
+    };
+    $("unduhData").onclick = () => aman("pesanData", async () => {
+      const d = await api("/api/ekspor");
+      const unduh = (nama, isi) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(isi, null, 2)], { type: "application/json" })); a.download = nama; a.click(); };
+      unduh("grid.json", d.grid); unduh("konfig.json", d.konfig); unduh("label.json", d.label); unduh("kotak.json", d.kotak);
+      tulisPesan("pesanData", "4 file cadangan terunduh.", "ok");
+    });
+    $("lupaKunci").onclick = () => { try { localStorage.removeItem("spv_kunci"); } catch (e) { } window._kunci = ""; tulisPesan("pesanData", "Kunci admin dihapus dari browser ini.", "ok"); };
+
+    perbarui();
+    setInterval(perbarui, 5000);
+  </script>
+  <script>
+    (function () {
+      const tombol = document.createElement('button');
+      tombol.id = 'btn-jeda-kamera';
+      tombol.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:9999;padding:10px 16px;border-radius:8px;border:none;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.2);';
+      document.body.appendChild(tombol);
+
+      let dijeda = false;
+      function perbaruiTampilan() {
+        tombol.textContent = dijeda ? '▶ Lanjutkan Kamera' : '⏸ Stop Kamera';
+        tombol.style.background = dijeda ? '#16a34a' : '#dc2626';
+        tombol.style.color = '#ffffff';
+      }
+
+      async function cekStatus() {
+        try {
+          const r = await fetch('/api/kamera/jeda');
+          const d = await r.json();
+          dijeda = !!d.jeda;
+          perbaruiTampilan();
+        } catch (e) { }
+      }
+
+      tombol.onclick = async () => {
+        const kunci = localStorage.getItem('kunci_admin') || prompt('Masukkan KUNCI_ADMIN:') || '';
+        if (kunci) localStorage.setItem('kunci_admin', kunci);
+        const r = await fetch('/api/kamera/jeda', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Api-Key': kunci },
+          body: JSON.stringify({ jeda: !dijeda })
+        });
+        if (r.status === 401) {
+          localStorage.removeItem('kunci_admin');
+          alert('KUNCI_ADMIN salah.');
+          return;
+        }
+        const d = await r.json();
+        dijeda = !!d.jeda;
+        perbaruiTampilan();
+      };
+
+      cekStatus();
+      setInterval(cekStatus, 5000);
+    })();
+  </script>
 </body>
+
 </html>

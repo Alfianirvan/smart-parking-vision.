@@ -1,11 +1,8 @@
 """
 Server Smart Parking Vision
-- Menerima foto dari ESP32-CAM  : POST /upload  (body = JPEG mentah, sesuai parkir_esp32cam.ino)
-- Mengolah foto dengan pipeline.py, menyimpan hasil dan log CSV
-- Menyajikan web pemantauan     : http://<IP laptop>:5000
-
-Jalankan lokal :  python server.py
-Jalankan cloud :  gunicorn server:app  (lihat render.yaml)
+- Menerima foto dari ESP32-CAM  : POST /upload
+- Fitur Jeda/Stop Kamera       : POST /api/kamera/jeda
+- Auto-resize foto uji besar   : mencegah HTTP 502 (Out of Memory) di Render Free
 """
 import csv
 import io
@@ -28,37 +25,35 @@ import pipeline
 import yolo
 
 BASE = Path(__file__).resolve().parent
-DI_CLOUD = bool(os.environ.get("RENDER"))          # Render mengisi variabel RENDER otomatis
+DI_CLOUD = bool(os.environ.get("RENDER"))
 CAPTURE_DIR = Path(os.environ.get("CAPTURE_DIR", "/tmp/capture" if DI_CLOUD else Path.home() / "capture"))
-HASIL_DIR = BASE / "hasil"                                                  # foto hasil & tahap
+HASIL_DIR = BASE / "hasil"
 DATA_DIR = BASE / "data"
 GRID_FILE = DATA_DIR / "grid.json"
 KONFIG_FILE = DATA_DIR / "konfig.json"
 LABEL_FILE = DATA_DIR / "label.json"
-KOTAK_FILE = DATA_DIR / "kotak.json"     # label kotak motor untuk melatih YOLO
+KOTAK_FILE = DATA_DIR / "kotak.json"
 MAKS_MODEL_BYTE = 80_000_000
 LOG_FILE = DATA_DIR / "log_status.csv"
 PORT = int(os.environ.get("PORT", 5000))
-BATAS_ONLINE_DETIK = 90          # ESP32-CAM mengirim tiap 30 detik
-MAKS_FOTO = int(os.environ.get("MAKS_FOTO", 400))   # foto lama dihapus agar disk server tidak penuh
-KUNCI_ADMIN = os.environ.get("KUNCI_ADMIN", "")     # kosong = tanpa kunci (mode lokal)
+BATAS_ONLINE_DETIK = 90
+MAKS_FOTO = int(os.environ.get("MAKS_FOTO", 400))
+KUNCI_ADMIN = os.environ.get("KUNCI_ADMIN", "")
 
 for d in (CAPTURE_DIR, HASIL_DIR, DATA_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
-LIVE_PENONTON_DETIK = 15        # live tetap diminta selama ada penonton dalam 15 detik terakhir
-LIVE_MAKS_BYTE = 300_000         # batas ukuran satu frame live
+LIVE_PENONTON_DETIK = 15
+LIVE_MAKS_BYTE = 300_000
 
 app = Flask(__name__, static_folder=str(BASE / "web"), static_url_path="")
 kunci = threading.Lock()
-terakhir = {"hasil": None, "kamera_ip": None}   # hasil olah foto terakhir + IP ESP32-CAM
-# Live view: hanya frame terbaru yang disimpan, di memori (tidak ke disk, tidak diolah).
-live = {"frame": None, "penonton": 0.0}         # frame = (jpeg_bytes, waktu_terima)
+terakhir = {"hasil": None, "kamera_ip": None, "kamera_jeda": False}
+live = {"frame": None, "penonton": 0.0}
 
 
 # ---------------- keamanan ----------------
 def perlu_kunci(f):
-    """Upload foto dan perubahan pengaturan wajib menyertakan kunci jika KUNCI_ADMIN diisi."""
     @wraps(f)
     def bungkus(*a, **kw):
         if KUNCI_ADMIN and request.headers.get("X-Api-Key", "") != KUNCI_ADMIN:
@@ -151,23 +146,40 @@ def proses_foto(nama, catat=True):
 @app.post("/upload")
 @perlu_kunci
 def upload():
-    if (request.content_type or "").startswith("multipart/form-data"):
-        f = next(iter(request.files.values()), None)           # unggah dari web
+    dari_web = (request.content_type or "").startswith("multipart/form-data")
+    if dari_web:
+        f = next(iter(request.files.values()), None)
         data = f.read() if f else b""
     else:
-        data = request.get_data()                              # JPEG mentah dari ESP32-CAM
+        # Jika kamera dijeda dari web, abaikan kiriman otomatis ESP32-CAM
+        if terakhir["kamera_jeda"]:
+            return jsonify(ok=True, jeda=True, pesan="Kamera sedang dijeda dari web"), 200
+        data = request.get_data()
+
     if not data or len(data) < 100:
         return jsonify(ok=False, pesan="Data foto kosong"), 400
+
     arr = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     if arr is None:
         return jsonify(ok=False, pesan="Bukan file JPEG yang valid"), 400
+
+    # Perkecil otomatis foto uji beresolusi besar agar RAM server tidak penuh (mencegah HTTP 502)
+    h, w = arr.shape[:2]
+    if w > 800:
+        skala = 800.0 / w
+        arr = cv2.resize(arr, (800, int(h * skala)), interpolation=cv2.INTER_AREA)
+        ok_enc, buf = cv2.imencode(".jpg", arr, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
+        if ok_enc:
+            data = buf.tobytes()
+
     if request.headers.get("X-Cam-IP"):
         terakhir["kamera_ip"] = request.headers.get("X-Cam-IP")
+
     nama = nama_baru()
     (CAPTURE_DIR / nama).write_bytes(data)
     bersihkan_foto_lama()
     try:
-        r = proses_foto(nama)
+        r = proses_foto(nama, catat=not dari_web)
         ringkas = {z["nama"]: f'{z["persen"]}%' for z in r["zona"]}
         print(f"[{datetime.now():%H:%M:%S}] Foto {nama} diterima. Kepadatan: {ringkas or 'grid belum diatur'}")
         return jsonify(ok=True, file=nama, zona=r["zona"])
@@ -176,28 +188,48 @@ def upload():
         return jsonify(ok=True, file=nama, pesan="Tersimpan, tetapi gagal diproses: " + str(e))
 
 
+# ---------------- kontrol jeda kamera ----------------
+@app.get("/api/kamera/jeda")
+def api_kamera_jeda_get():
+    return jsonify(ok=True, jeda=terakhir["kamera_jeda"])
+
+
+@app.post("/api/kamera/jeda")
+@perlu_kunci
+def api_kamera_jeda_set():
+    isi = request.get_json(silent=True) or {}
+    if "jeda" in isi:
+        terakhir["kamera_jeda"] = bool(isi["jeda"])
+    else:
+        terakhir["kamera_jeda"] = not terakhir["kamera_jeda"]
+    if terakhir["kamera_jeda"]:
+        live["frame"] = None
+    return jsonify(ok=True, jeda=terakhir["kamera_jeda"])
+
+
 # ---------------- live view (seperti CCTV) ----------------
 def live_diminta():
-    return time.time() - live["penonton"] < LIVE_PENONTON_DETIK
+    return (not terakhir["kamera_jeda"]) and (time.time() - live["penonton"] < LIVE_PENONTON_DETIK)
 
 
 def teks_perlu():
-    """Balasan teks sederhana agar mudah dibaca ESP32: perlu=1 berarti ada yang menonton."""
-    resp = make_response("perlu=1" if live_diminta() else "perlu=0")
+    jeda_val = "1" if terakhir["kamera_jeda"] else "0"
+    perlu_val = "1" if live_diminta() else "0"
+    resp = make_response(f"perlu={perlu_val}&jeda={jeda_val}")
     resp.headers["Content-Type"] = "text/plain"
     return resp
 
 
 @app.get("/live/perlu")
 def live_perlu():
-    """Ditanyakan ESP32-CAM secara berkala: perlukah mengirim frame live?"""
     return teks_perlu()
 
 
 @app.post("/live")
 @perlu_kunci
 def live_terima():
-    """Frame live dari ESP32-CAM. Hanya disimpan di memori, tidak diproses pipeline."""
+    if terakhir["kamera_jeda"]:
+        return teks_perlu()
     data = request.get_data()
     if len(data) < 100 or not data.startswith(b"\xff\xd8"):
         return "Bukan JPEG", 400
@@ -209,7 +241,8 @@ def live_terima():
 
 @app.get("/live.jpg")
 def live_lihat():
-    """Diambil web tiap ~1 detik. Setiap permintaan sekaligus menandai ada penonton."""
+    if terakhir["kamera_jeda"]:
+        return "", 204
     live["penonton"] = time.time()
     frame = live["frame"]
     if not frame:
@@ -232,7 +265,7 @@ def api_status():
         umur = (datetime.now() - waktu_dari_nama(foto[0])).total_seconds()
     return jsonify(hasil=h, kamera_online=umur is not None and umur < BATAS_ONLINE_DETIK,
                    umur_foto_detik=umur, jumlah_foto=len(foto), konfig=konfig(),
-                   kamera_ip=terakhir["kamera_ip"])
+                   kamera_ip=terakhir["kamera_ip"], kamera_jeda=terakhir["kamera_jeda"])
 
 
 @app.get("/api/riwayat")
@@ -305,7 +338,6 @@ def api_foto():
 
 
 def nama_aman(nama):
-    """Tolak nama file yang mencoba keluar dari folder foto."""
     if not nama or "/" in nama or "\\" in nama or ".." in nama or not nama.endswith(".jpg"):
         abort(400)
     return nama
@@ -314,7 +346,6 @@ def nama_aman(nama):
 @app.post("/api/proses/<nama>")
 @perlu_kunci
 def api_proses(nama):
-    """Jadikan foto lama sebagai hasil terakhir (untuk uji tanpa kamera)."""
     if not (CAPTURE_DIR / nama).exists():
         abort(404)
     return jsonify(proses_foto(nama, catat=False))
@@ -322,7 +353,6 @@ def api_proses(nama):
 
 @app.get("/api/prediksi/<nama>")
 def api_prediksi(nama):
-    """Prediksi status sel sebuah foto tanpa mengubah tampilan pemantauan (untuk pelabelan)."""
     img = cv2.imread(str(CAPTURE_DIR / nama))
     if img is None:
         abort(404)
@@ -372,7 +402,6 @@ def api_evaluasi():
 
 
 def evaluasi_yolo(data, nama_data, k):
-    """Skenario P5: sel terisi jika cukup luas tertutup kotak motor hasil YOLO."""
     rasio, benar = [], []
     for (img, g, label), nama in zip(data, nama_data):
         h, w = img.shape[:2]
@@ -393,7 +422,6 @@ def api_yolo_info():
 
 @app.get("/api/yolo/prediksi/<nama>")
 def api_yolo_prediksi(nama):
-    """Kotak motor dari YOLO untuk mengisi otomatis label kotak (tetap dikoreksi manual)."""
     nama = nama_aman(nama)
     img = cv2.imread(str(CAPTURE_DIR / nama))
     if img is None:
@@ -426,7 +454,7 @@ def api_kotak_set():
     kotak = [b for b in kotak if b[2] >= 2 and b[3] >= 2]
     with kunci:
         ktk = baca_json(KOTAK_FILE, {})
-        ktk[nama] = kotak          # list kosong = foto tanpa motor (tetap berguna untuk latihan)
+        ktk[nama] = kotak
         tulis_json(KOTAK_FILE, ktk)
     return jsonify(ok=True, foto_berkotak=len(ktk))
 
@@ -445,7 +473,6 @@ def api_kotak_hapus(nama):
 @app.get("/api/yolo/dataset.zip")
 @perlu_kunci
 def api_yolo_dataset():
-    """Dataset format YOLO (images/labels train-val + data.yaml) untuk dilatih di Google Colab."""
     ktk = baca_json(KOTAK_FILE, {})
     foto = sorted(n for n in ktk if (CAPTURE_DIR / n).exists())
     if len(foto) < 2:
@@ -484,7 +511,6 @@ def api_yolo_dataset():
 @app.post("/api/yolo/model")
 @perlu_kunci
 def api_yolo_model_upload():
-    """Upload model hasil latih (best.onnx dari Colab). Diuji dulu sebelum menggantikan model lama."""
     f = next(iter(request.files.values()), None)
     data = f.read(MAKS_MODEL_BYTE + 1) if f else b""
     if len(data) < 1000:
@@ -500,7 +526,6 @@ def api_yolo_model_upload():
 
 @app.get("/api/yolo/model")
 def api_yolo_model_unduh():
-    """Unduh model aktif, untuk disimpan permanen di folder model/ repositori GitHub."""
     if not yolo.MODEL_FILE.exists():
         abort(404)
     return send_from_directory(yolo.MODEL_DIR, yolo.MODEL_FILE.name, as_attachment=True)
@@ -513,7 +538,6 @@ def api_info():
 
 @app.get("/api/ekspor")
 def api_ekspor():
-    """Unduh grid, konfigurasi, dan label agar bisa disimpan permanen di folder data/ repo."""
     return jsonify(grid=grid(), konfig=konfig(), label=baca_json(LABEL_FILE, {}), kotak=baca_json(KOTAK_FILE, {}))
 
 
@@ -546,7 +570,6 @@ def ip_lokal():
 
 
 def siaran_server():
-    """Umumkan server ke jaringan lokal agar ESP32-CAM bisa menemukannya otomatis (UDP port 5001)."""
     if DI_CLOUD:
         return
     def jalan():
@@ -570,7 +593,7 @@ def mulai():
             print("Lewati foto terakhir:", e)
 
 
-mulai()   # dijalankan juga saat server dimuat oleh gunicorn di cloud
+mulai()
 siaran_server()
 
 if __name__ == "__main__":
