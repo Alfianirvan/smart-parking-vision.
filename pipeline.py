@@ -2,9 +2,9 @@ import cv2
 import numpy as np
 
 KONFIG_BAWAAN = {
-    "ambang": 0.18,
-    "ambang_tepi": 0.18,
-    "ambang_rasio_tepi": 0.18,
+    "ambang": 0.42,
+    "ambang_tepi": 0.42,
+    "ambang_rasio_tepi": 0.42,
     "clahe_clip": 3.0,
     "clahe_tile": 8.0,
     "gaussian": 60.0,
@@ -33,7 +33,6 @@ def titik_zona(z, w_img=1.0, h_img=1.0):
         h = float(z.get("h", 0))
         pts = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
 
-    # Jika koordinat tersimpan dalam satuan piksel (> 1.5), ubah ke skala 0..1
     if any(px > 1.5 or py > 1.5 for px, py in pts):
         pts = [(px / max(1.0, w_img), py / max(1.0, h_img)) for px, py in pts]
     return pts
@@ -57,7 +56,6 @@ def skala_grid(g, w, h):
 
 
 def bilinear(pts, u, v):
-    """Interpolasi titik di dalam bidang miring 4 sudut (u, v dalam 0..1)."""
     tl, tr, br, bl = pts
     x = (1 - u) * (1 - v) * tl[0] + u * (1 - v) * tr[0] + u * v * br[0] + (1 - u) * v * bl[0]
     y = (1 - u) * (1 - v) * tl[1] + u * (1 - v) * tr[1] + u * v * br[1] + (1 - u) * v * bl[1]
@@ -99,36 +97,34 @@ def olah(img, g, k):
     h, w = img.shape[:2]
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
-    # 1. CLAHE (Histogram Equalization lokal)
+    # 1. CLAHE (Equalization lokal)
     clip = float(k.get("clahe_clip", 3.0))
     tile = max(2, int(round(float(k.get("clahe_tile", 8.0)))))
-    clahe = cv2.createCLAHE(clipLimit=clip, tileGridSize=(tile, tile))
-    eq = clahe.apply(gray)
+    clahe_obj = cv2.createCLAHE(clipLimit=clip, tileGridSize=(tile, tile))
+    clahe_img = clahe_obj.apply(gray)
 
     # 2. Gaussian low-pass filter
-    blur = cv2.GaussianBlur(eq, (5, 5), 0)
+    blur = cv2.GaussianBlur(clahe_img, (5, 5), 0)
 
-    # 3. Deteksi tepi
-    edges = cv2.Canny(blur, 50, 150)
+    # 3. Deteksi tepi Sobel + Otsu
+    gx = cv2.Sobel(blur, cv2.CV_64F, 1, 0, ksize=3)
+    gy = cv2.Sobel(blur, cv2.CV_64F, 0, 1, ksize=3)
+    mag = np.uint8(np.clip(cv2.magnitude(gx, gy), 0, 255))
+    _, sobel_img = cv2.threshold(mag, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
 
-    # 4. Operasi morfologi (Opening & Closing)
-# 4. Operasi morfologi (Closing dulu, baru Opening)
+    # 4. Operasi morfologi (Closing dulu untuk menyatukan tepi motor, baru Opening buang bintik)
     k_open = max(1, int(round(float(k.get("opening", k.get("kernel_opening", 3.0))))))
-    k_close = max(1, int(round(float(k.get("closing", k.get("kernel_closing", 15.0))))))
+    k_close = max(1, int(round(float(k.get("closing", k.get("kernel_closing", 9.0))))))
     if k_open % 2 == 0:
         k_open += 1
     if k_close % 2 == 0:
         k_close += 1
-    morf = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, np.ones((k_close, k_close), np.uint8))
+    morf = cv2.morphologyEx(sobel_img, cv2.MORPH_CLOSE, np.ones((k_close, k_close), np.uint8))
     morf = cv2.morphologyEx(morf, cv2.MORPH_OPEN, np.ones((k_open, k_open), np.uint8))
 
     gs = skala_grid(g, w, h)
     semua_sel = daftar_sel(gs)
-    ambang = float(k.get("ambang", k.get("ambang_rasio_tepi", k.get("ambang_tepi", 0.18))))
-
-    gs = skala_grid(g, w, h)
-    semua_sel = daftar_sel(gs)
-    ambang = float(k.get("ambang_rasio_tepi", k.get("ambang_tepi", 0.24)))
+    ambang = float(k.get("ambang", k.get("ambang_rasio_tepi", k.get("ambang_tepi", 0.42))))
     margin = min(0.3, max(0.0, float(k.get("margin_sel", k.get("margin", 0.08)))))
 
     for s in semua_sel:
@@ -168,7 +164,13 @@ def olah(img, g, k):
     return {
         "zona": ringkas_zona,
         "sel": semua_sel,
-        "tahap": {"gray": gray, "equalization": eq, "edges": edges, "morfologi": morf},
+        "tahap": {
+            "gray": gray,
+            "clahe": clahe_img,
+            "gaussian": blur,
+            "sobel": sobel_img,
+            "morfologi": morf,
+        },
     }
 
 
@@ -197,7 +199,7 @@ def metrik_ambang(rasio, benar, ambang, grid_ambang):
 
 def evaluasi(data, k):
     rasio, benar = [], []
-    ambang = float(k.get("ambang_rasio_tepi", k.get("ambang_tepi", 0.24)))
+    ambang = float(k.get("ambang", k.get("ambang_rasio_tepi", k.get("ambang_tepi", 0.42))))
     for img, g, label in data:
         r = olah(img, g, k)
         rasio += [s["rasio"] for s in r["sel"]]
