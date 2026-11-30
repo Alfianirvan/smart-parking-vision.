@@ -2,12 +2,16 @@ import cv2
 import numpy as np
 
 KONFIG_BAWAAN = {
+    "ambang": 0.18,
     "ambang_tepi": 0.18,
     "ambang_rasio_tepi": 0.18,
     "clahe_clip": 3.0,
     "clahe_tile": 8.0,
+    "gaussian": 60.0,
     "gaussian_d0": 60.0,
+    "opening": 3.0,
     "kernel_opening": 3.0,
+    "closing": 15.0,
     "kernel_closing": 15.0,
     "margin_sel": 0.08,
     "skor_yolo": 0.25,
@@ -108,14 +112,19 @@ def olah(img, g, k):
     edges = cv2.Canny(blur, 50, 150)
 
     # 4. Operasi morfologi (Opening & Closing)
-    k_open = max(1, int(round(float(k.get("kernel_opening", 3.0)))))
-    k_close = max(1, int(round(float(k.get("kernel_closing", 15.0)))))
+# 4. Operasi morfologi (Closing dulu, baru Opening)
+    k_open = max(1, int(round(float(k.get("opening", k.get("kernel_opening", 3.0))))))
+    k_close = max(1, int(round(float(k.get("closing", k.get("kernel_closing", 15.0))))))
     if k_open % 2 == 0:
         k_open += 1
     if k_close % 2 == 0:
         k_close += 1
-    morf = cv2.morphologyEx(edges, cv2.MORPH_OPEN, np.ones((k_open, k_open), np.uint8))
-    morf = cv2.morphologyEx(morf, cv2.MORPH_CLOSE, np.ones((k_close, k_close), np.uint8))
+    morf = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, np.ones((k_close, k_close), np.uint8))
+    morf = cv2.morphologyEx(morf, cv2.MORPH_OPEN, np.ones((k_open, k_open), np.uint8))
+
+    gs = skala_grid(g, w, h)
+    semua_sel = daftar_sel(gs)
+    ambang = float(k.get("ambang", k.get("ambang_rasio_tepi", k.get("ambang_tepi", 0.18))))
 
     gs = skala_grid(g, w, h)
     semua_sel = daftar_sel(gs)
