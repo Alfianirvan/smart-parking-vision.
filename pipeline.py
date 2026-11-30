@@ -176,8 +176,10 @@ def olah(img, g, k):
         "tahap": {
             "gray": gray,
             "clahe": clahe_img,
+            "gauss": blur,
             "gaussian": blur,
             "sobel": sobel_img,
+            "morf": morf,
             "morfologi": morf,
         },
     }
