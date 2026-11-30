@@ -3,22 +3,14 @@ import numpy as np
 
 KONFIG_BAWAAN = {
     "ambang": 0.42,
-    "ambang_tepi": 0.42,
-    "ambang_rasio_tepi": 0.42,
     "clahe_clip": 3.0,
     "clahe_tile": 8.0,
-    "gaussian": 60.0,
-    "gaussian_d0": 60.0,
-    "opening": 3.0,
-    "kernel_opening": 3.0,
-    "closing": 9.0,
-    "kernel_closing": 9.0,
-    "margin_sel": 0.08,
-    "skor_yolo": 0.25,
-    "ambang_cakupan": 0.2,
-    "yolo_conf": 0.25,
-    "ambang_yolo": 0.2,
+    "d0": 60.0,
+    "kernel_open": 3.0,
+    "kernel_close": 9.0,
     "margin": 0.08,
+    "yolo_conf": 0.25,
+    "ambang_yolo": 0.20,
 }
 
 
@@ -93,6 +85,22 @@ def daftar_sel(g):
     return hasil
 
 
+def gaussian_lowpass(gray, d0):
+    """Gaussian low-pass filter di domain frekuensi menggunakan cutoff D0."""
+    rows, cols = gray.shape
+    crow, ccol = rows // 2, cols // 2
+    u = np.arange(rows).reshape(-1, 1) - crow
+    v = np.arange(cols).reshape(1, -1) - ccol
+    d2 = u * u + v * v
+    d0_safe = max(5.0, float(d0))
+    h_mask = np.exp(-d2 / (2.0 * (d0_safe ** 2)))
+
+    f = np.fft.fft2(gray.astype(np.float32))
+    fshift = np.fft.fftshift(f)
+    img_back = np.fft.ifft2(np.fft.ifftshift(fshift * h_mask))
+    return np.uint8(np.clip(np.abs(img_back), 0, 255))
+
+
 def olah(img, g, k):
     h, w = img.shape[:2]
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
@@ -103,8 +111,9 @@ def olah(img, g, k):
     clahe_obj = cv2.createCLAHE(clipLimit=clip, tileGridSize=(tile, tile))
     clahe_img = clahe_obj.apply(gray)
 
-    # 2. Gaussian low-pass filter
-    blur = cv2.GaussianBlur(clahe_img, (5, 5), 0)
+    # 2. Gaussian low-pass filter (memakai parameter d0 dari web)
+    d0 = float(k.get("d0", 60.0))
+    blur = gaussian_lowpass(clahe_img, d0)
 
     # 3. Deteksi tepi Sobel + Otsu
     gx = cv2.Sobel(blur, cv2.CV_64F, 1, 0, ksize=3)
@@ -112,9 +121,9 @@ def olah(img, g, k):
     mag = np.uint8(np.clip(cv2.magnitude(gx, gy), 0, 255))
     _, sobel_img = cv2.threshold(mag, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
 
-    # 4. Operasi morfologi (Closing dulu untuk menyatukan tepi motor, baru Opening buang bintik)
-    k_open = max(1, int(round(float(k.get("opening", k.get("kernel_opening", 3.0))))))
-    k_close = max(1, int(round(float(k.get("closing", k.get("kernel_closing", 9.0))))))
+    # 4. Operasi morfologi (Closing dulu menyatukan bodi motor, baru Opening buang bintik)
+    k_open = max(1, int(round(float(k.get("kernel_open", 3.0)))))
+    k_close = max(1, int(round(float(k.get("kernel_close", 9.0)))))
     if k_open % 2 == 0:
         k_open += 1
     if k_close % 2 == 0:
@@ -124,8 +133,8 @@ def olah(img, g, k):
 
     gs = skala_grid(g, w, h)
     semua_sel = daftar_sel(gs)
-    ambang = float(k.get("ambang", k.get("ambang_rasio_tepi", k.get("ambang_tepi", 0.42))))
-    margin = min(0.3, max(0.0, float(k.get("margin_sel", k.get("margin", 0.08)))))
+    ambang = float(k.get("ambang", 0.42))
+    margin = min(0.3, max(0.0, float(k.get("margin", 0.08))))
 
     for s in semua_sel:
         mask = np.zeros((h, w), dtype=np.uint8)
@@ -199,7 +208,7 @@ def metrik_ambang(rasio, benar, ambang, grid_ambang):
 
 def evaluasi(data, k):
     rasio, benar = [], []
-    ambang = float(k.get("ambang", k.get("ambang_rasio_tepi", k.get("ambang_tepi", 0.42))))
+    ambang = float(k.get("ambang", 0.42))
     for img, g, label in data:
         r = olah(img, g, k)
         rasio += [s["rasio"] for s in r["sel"]]
