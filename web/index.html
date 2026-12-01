@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 
 <head>
@@ -1269,6 +1269,7 @@
                 <tr>
                   <th>Zona</th>
                   <th class="angka">Kapasitas (motor)</th>
+                  <th class="angka" id="judulFZona">f penuh</th>
                   <th class="angka">Titik</th>
                   <th></th>
                 </tr>
@@ -1348,20 +1349,23 @@
                   <th class="angka">Galat total</th>
                   <th class="angka">f penuh kalibrasi</th>
                   <th class="angka">MAE setelah kalibrasi</th>
+                  <th class="angka">MAE f per zona</th>
                 </tr>
               </thead>
               <tbody id="tabelEval">
                 <tr>
-                  <td colspan="7" class="meta">Klik <b>Hitung evaluasi</b> setelah ada foto berlabel jumlah motor.</td>
+                  <td colspan="8" class="meta">Klik <b>Hitung evaluasi</b> setelah ada foto berlabel jumlah motor.</td>
                 </tr>
               </tbody>
             </table>
           </div>
           <p class="kecil" style="margin:12px 0 0">MAE adalah rata-rata selisih jumlah motor per zona (makin kecil makin
             baik). Akurasi status membandingkan status tersedia / hampir penuh / penuh. f penuh adalah fraksi area
-            tepi saat zona penuh, dipakai untuk mengubah persen area menjadi jumlah motor.</p>
-          <div class="baris"><button class="btn garis" id="pakaiKalibrasi" disabled>Simpan f penuh hasil kalibrasi dan
-              pakai skenario terbaik</button><span class="pesan" id="pesanKalibrasi"></span></div>
+            tepi saat zona penuh, dipakai untuk mengubah persen area menjadi jumlah motor. <b>f per zona</b> memberi
+            setiap zona nilainya sendiri (misalnya deretan yang terlihat dari belakang), butuh minimal 2 foto berisi motor
+            per zona.</p>
+          <div class="baris"><button class="btn garis" id="pakaiKalibrasi" disabled>Simpan f penuh hasil kalibrasi (global +
+              per zona) dan pakai skenario terbaik</button><span class="pesan" id="pesanKalibrasi"></span></div>
         </div>
       </section>
 
@@ -1739,16 +1743,21 @@
       $("selesaiZona").disabled = draf.length < 3; $("batalTitik").disabled = !draf.length;
       $("modeZona").textContent = draf.length ? `Menggambar zona baru: ${draf.length} titik (klik titik merah untuk menutup)` : "Mode: tambah zona baru";
     }
+    const skUtama = () => (status && status.konfig && status.konfig.skenario_utama) || "P4";
+    const fGlobal = () => (status && status.konfig && status.konfig.f_penuh && status.konfig.f_penuh[skUtama()]) || 0.55;
     function tabelZona() {
       const tb = $("tabelZona"); tb.textContent = "";
+      $("judulFZona").textContent = `f penuh (${skUtama()})`;
       $("infoZona").textContent = zonaData.length ? `${zonaData.length} zona · kapasitas total ${zonaData.reduce((a, z) => a + z.kapasitas, 0)} motor` : "";
-      if (!zonaData.length) { tb.innerHTML = '<tr><td colspan="4" class="meta">Belum ada zona. Klik di foto untuk mulai.</td></tr>'; return; }
+      if (!zonaData.length) { tb.innerHTML = '<tr><td colspan="5" class="meta">Belum ada zona. Klik di foto untuk mulai.</td></tr>'; return; }
       zonaData.forEach((z, i) => {
         const tr = tb.insertRow();
         tr.innerHTML = `<td><input type="text" value="${esc(z.nama)}" maxlength="20" style="width:110px" aria-label="Nama zona"></td>
           <td class="angka"><input type="number" min="1" max="500" value="${z.kapasitas}" style="width:90px" aria-label="Kapasitas"></td>
+          <td class="angka"><input type="number" min="0.02" max="1" step="0.01" value="${(z.f_penuh || {})[skUtama()] ?? ""}" placeholder="${fGlobal()}" style="width:80px" aria-label="f penuh zona"></td>
           <td class="angka">${z.titik.length}</td><td class="angka"><button class="btn bahaya kecil">Hapus</button></td>`;
-        const [n, k] = tr.querySelectorAll("input");
+        const [n, k, f] = tr.querySelectorAll("input");
+        f.onchange = () => { z.f_penuh = { ...(z.f_penuh || {}) }; if (f.value === "") delete z.f_penuh[skUtama()]; else z.f_penuh[skUtama()] = Math.min(1, Math.max(0.02, parseFloat(f.value))); zonaBerubah = true; };
         n.onchange = () => { z.nama = n.value.trim() || z.nama; zonaBerubah = true; gambarKanvasGrid(); };
         k.onchange = () => { z.kapasitas = Math.max(1, parseInt(k.value) || 1); zonaBerubah = true; gambarKanvasGrid(); tabelZona(); };
         tr.querySelector("button").onclick = () => { zonaData.splice(i, 1); zonaBerubah = true; gambarKanvasGrid(); tabelZona(); };
@@ -1977,7 +1986,7 @@
           : `semua ${r.jumlah_uji} zona-foto dipakai untuk kalibrasi dan skor (tandai sebagian sebagai foto uji agar adil)`;
         tulisPesan("pesanEval", `${r.jumlah_foto} foto berlabel; ${bagi}.` + (r.pesan ? " " + r.pesan : ""));
         const baris = Object.entries(r.skenario).filter(([, h]) => h);
-        const maeAkhir = h => (h.kalibrasi || h.kini).mae;
+        const maeAkhir = h => (h.kalibrasi_zona || h.kalibrasi || h.kini).mae;
         const terbaik = Math.min(...baris.map(([, h]) => maeAkhir(h)));
         const tb = $("tabelEval"); tb.textContent = "";
         baris.forEach(([k, h]) => {
@@ -1985,7 +1994,8 @@
           const utama = (r.metode_utama === "yolo" && k === "YOLO") || (r.metode_utama === "klasik" && status && status.konfig && status.konfig.skenario_utama === k);
           const kol = [[`<b>${k}</b>` + (utama ? ' <span class="lencana good">utama</span>' : "")], [esc(h.nama)],
           [h.kini.mae, 1], [h.kini.akurasi_status + "%", 1], [h.kini.galat_total_persen == null ? "-" : h.kini.galat_total_persen + "%", 1],
-          [h.f_kalibrasi == null ? "-" : `${h.f_kini} → ${h.f_kalibrasi}`, 1], [h.kalibrasi ? `<b>${h.kalibrasi.mae}</b>` : `<b>${h.kini.mae}</b>`, 1]];
+          [h.f_kalibrasi == null ? "-" : `${h.f_kini} → ${h.f_kalibrasi}`, 1], [h.kalibrasi ? `<b>${h.kalibrasi.mae}</b>` : `<b>${h.kini.mae}</b>`, 1],
+          [h.kalibrasi_zona ? `<b>${h.kalibrasi_zona.mae}</b>` + (Object.keys(h.f_zona || {}).length ? `<div class="meta">${Object.entries(h.f_zona).map(([a, b]) => a + "=" + b).join(" ")}</div>` : "") : "-", 1]];
           kol.forEach(([isi, angka]) => { const c = tr.insertCell(); c.innerHTML = isi; if (angka) c.className = "angka"; });
         });
         $("pakaiKalibrasi").disabled = false;
@@ -1993,12 +2003,13 @@
     });
     $("pakaiKalibrasi").onclick = () => aman("pesanKalibrasi", async () => {
       if (!hasilEval) return;
-      const f = {}; let best = null, maeMin = Infinity;
+      const f = {}, fz = {}; let best = null, maeMin = Infinity;
       Object.entries(hasilEval.skenario).forEach(([k, h]) => {
-        if (!h || !h.kalibrasi) return; f[k] = h.f_kalibrasi;
-        if (h.kalibrasi.mae < maeMin) { maeMin = h.kalibrasi.mae; best = k; }
+        if (!h || !h.kalibrasi) return; f[k] = h.f_kalibrasi; fz[k] = h.f_zona || {};
+        const m = (h.kalibrasi_zona || h.kalibrasi).mae;
+        if (m < maeMin) { maeMin = m; best = k; }
       });
-      await kirimJSON("/api/kalibrasi", { f_penuh: f, skenario_utama: best });
+      await kirimJSON("/api/kalibrasi", { f_penuh: f, f_zona: fz, skenario_utama: best });
       tulisPesan("pesanKalibrasi", `Tersimpan. Skenario klasik utama sekarang ${best}.` + (hasilEval.metode_utama === "yolo" ? " (Pemantauan tetap memakai YOLO latih sendiri.)" : ""), "ok");
       versiTampil = null; perbarui();
     });
@@ -2049,6 +2060,10 @@
       ["kernel_opening", "Kernel opening", "Ukuran structuring element untuk membuang bintik", 1],
       ["kernel_closing", "Kernel closing", "Ukuran structuring element untuk menyatukan tepi motor", 1],
       ["ambang_latar", "Ambang selisih latar (P6)", "0 = otomatis (Otsu), atau 1–255", 1],
+      ["f penuh global (fraksi area saat zona penuh, 0.02–1)"],
+      ["f_P0", "f penuh P0", "Dipakai zona yang belum punya f sendiri", 0.01],
+      ["f_P1", "f penuh P1", "", 0.01], ["f_P2", "f penuh P2", "", 0.01], ["f_P3", "f penuh P3", "", 0.01],
+      ["f_P4", "f penuh P4", "", 0.01], ["f_P6", "f penuh P6", "", 0.01],
       ["Status zona"],
       ["batas_penuh", "Batas penuh (%)", "Zona berstatus penuh bila terisi di atas nilai ini", 1],
       ["batas_hampir", "Batas hampir penuh (%)", "Zona berstatus hampir penuh bila terisi di atas nilai ini", 1],
@@ -2060,11 +2075,15 @@
         const k = await api("/api/konfig");
         $("formKonfig").innerHTML = PARAM.map(([id, nama, ket, step]) => nama === undefined ? `<div class="judul-grup">${esc(id)}</div>`
           : step === "pilih" ? `<label for="k_${id}">${esc(nama)}</label><select id="k_${id}">${["P0", "P1", "P2", "P3", "P4", "P6"].map(s => `<option ${k[id] === s ? "selected" : ""}>${s}</option>`).join("")}</select><span class="meta kecil-form">${esc(ket)}</span>`
-          : `<label for="k_${id}">${esc(nama)}</label><input type="number" id="k_${id}" step="${step}" value="${k[id]}"><span class="meta kecil-form">${esc(ket)}</span>`).join("");
+          : `<label for="k_${id}">${esc(nama)}</label><input type="number" id="k_${id}" step="${step}" value="${id.startsWith("f_") ? k.f_penuh[id.slice(2)] : k[id]}"><span class="meta kecil-form">${esc(ket)}</span>`).join("");
       });
     }
     $("simpanKonfig").onclick = () => aman("pesanKonfig", async () => {
-      const isi = {}; PARAM.forEach(([id, nama, , step]) => { if (nama !== undefined) isi[id] = step === "pilih" ? $("k_" + id).value : parseFloat($("k_" + id).value); });
+      const isi = { f_penuh: {} }; PARAM.forEach(([id, nama, , step]) => {
+        if (nama === undefined) return;
+        if (id.startsWith("f_")) isi.f_penuh[id.slice(2)] = parseFloat($("k_" + id).value);
+        else isi[id] = step === "pilih" ? $("k_" + id).value : parseFloat($("k_" + id).value);
+      });
       await kirimJSON("/api/konfig", isi); tulisPesan("pesanKonfig", "Tersimpan dan foto terakhir diproses ulang.", "ok"); versiTampil = null; perbarui();
     });
     async function muatLatar() {

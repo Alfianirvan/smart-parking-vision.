@@ -552,6 +552,20 @@ def api_kalibrasi():
     if isi.get("skenario_utama") in pipeline.SKENARIO:
         k["skenario_utama"] = isi["skenario_utama"]
     tulis_json(KONFIG_FILE, k)
+    # f_penuh per zona: {"f_zona": {"P4": {"A": 0.5, ...}}}; zona tanpa nilai memakai f global
+    if isinstance(isi.get("f_zona"), dict):
+        zn = zona()
+        for s_, peta in isi["f_zona"].items():
+            if s_ not in pipeline.SKENARIO or not isinstance(peta, dict):
+                continue
+            for z in zn:
+                fz = dict(z.get("f_penuh") or {})
+                if z["nama"] in peta:
+                    fz[s_] = peta[z["nama"]]
+                else:
+                    fz.pop(s_, None)
+                z["f_penuh"] = fz
+        tulis_json(ZONA_FILE, {"zona": pipeline.rapikan_zona(zn)})
     proses_ulang_terakhir()
     return jsonify(ok=True, konfig=k)
 

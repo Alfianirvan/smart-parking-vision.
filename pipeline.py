@@ -68,7 +68,13 @@ def rapikan_zona(daftar):
         pts = [[min(1.0, max(0.0, float(p[0]))), min(1.0, max(0.0, float(p[1])))] for p in titik]
         kap = max(1, min(500, int(z.get("kapasitas") or 1)))
         nama_ada.add(nama)
-        hasil.append({"nama": nama, "kapasitas": kap, "titik": pts})
+        item = {"nama": nama, "kapasitas": kap, "titik": pts}
+        fz = z.get("f_penuh")
+        if isinstance(fz, dict):
+            fz = {s: round(min(1.0, max(0.02, float(v))), 3) for s, v in fz.items() if s in SKENARIO and v not in (None, "")}
+            if fz:
+                item["f_penuh"] = fz
+        hasil.append(item)
     return hasil
 
 
@@ -178,7 +184,12 @@ def status_dari_persen(p, k):
     return "tersedia"
 
 
-def hitung_zona(bw, zona, k, f_penuh):
+def f_zona(z, s, f_global):
+    """f_penuh khusus zona (bila sudah dikalibrasi) atau nilai global skenario."""
+    return float((z.get("f_penuh") or {}).get(s) or f_global)
+
+
+def hitung_zona(bw, zona, k, f_penuh, s=None):
     h, w = bw.shape
     out = []
     for z in zona:
@@ -186,7 +197,7 @@ def hitung_zona(bw, zona, k, f_penuh):
         luas = int(np.count_nonzero(m))
         fr = float(np.count_nonzero(bw[m > 0])) / luas if luas else 0.0
         kap = z["kapasitas"]
-        perk = int(round(kap * min(1.0, fr / max(1e-3, f_penuh))))
+        perk = int(round(kap * min(1.0, fr / max(1e-3, f_zona(z, s, f_penuh) if s else f_penuh))))
         out.append({"nama": z["nama"], "kapasitas": kap, "fraksi": round(fr, 4),
                     "perkiraan": perk})
     return out
@@ -212,7 +223,7 @@ def olah(img, zona, k, ref=None, skenario=None):
     tahap = {"gray": t["gray"], "clahe": t["clahe"], "gauss": t["gauss"], "sobel": bw_sobel, "morf": morf}
     if "selisih" in t:
         tahap["latar"] = masker_skenario(t, "P6", k)
-    hasil = [lengkapi(z, k) for z in hitung_zona(bw, zona, k, k["f_penuh"].get(s, 0.55))]
+    hasil = [lengkapi(z, k) for z in hitung_zona(bw, zona, k, k["f_penuh"].get(s, 0.55), s)]
     return {"skenario": s, "tahap": tahap, "masker": bw, "zona": hasil}
 
 
@@ -325,12 +336,21 @@ def evaluasi(data, zona, k, ref=None):
             continue
         f_kini = k["f_penuh"].get(s, 0.55)
         f_baru = kalibrasi_f(latih, s)
-        pk = [perkiraan_dari_fraksi(b["fraksi"][s], b["kap"], f_kini) for b in uji]
+        # f per zona: kalibrasi dari baris zona itu saja (minimal 2 foto berisi motor), selain itu f global
+        f_per_zona = {}
+        for zn in kap:
+            bz = [b for b in latih if b["zona"] == zn]
+            if len([b for b in bz if b["benar"] > 0]) >= 2:
+                f_per_zona[zn] = kalibrasi_f(bz, s)
+        fz_kini = {z["nama"]: f_zona(z, s, f_kini) for z in zona}
+        pk = [perkiraan_dari_fraksi(b["fraksi"][s], b["kap"], fz_kini[b["zona"]]) for b in uji]
         pb = [perkiraan_dari_fraksi(b["fraksi"][s], b["kap"], f_baru) for b in uji]
+        pz = [perkiraan_dari_fraksi(b["fraksi"][s], b["kap"], f_per_zona.get(b["zona"], f_baru)) for b in uji]
         bn = [b["benar"] for b in uji]
         kp = [b["kap"] for b in uji]
-        hasil[s] = {"nama": NAMA_SKENARIO[s], "f_kini": f_kini, "f_kalibrasi": f_baru,
-                    "kini": _skor(pk, bn, kp, k), "kalibrasi": _skor(pb, bn, kp, k)}
+        hasil[s] = {"nama": NAMA_SKENARIO[s], "f_kini": f_kini, "f_kalibrasi": f_baru, "f_zona": f_per_zona,
+                    "kini": _skor(pk, bn, kp, k), "kalibrasi": _skor(pb, bn, kp, k),
+                    "kalibrasi_zona": _skor(pz, bn, kp, k)}
     return {"skenario": hasil, "terpisah": terpisah, "jumlah_latih": len(latih),
             "jumlah_uji": len(uji), "baris": baris}
 
