@@ -17,14 +17,14 @@ Sobel + Otsu, opening/closing), lalu menghitung kepadatan dan sisa tempat tiap z
    - `SERVER_URL` = alamat Render + `/upload`
    - `KUNCI_ADMIN` = sama dengan langkah 3
    lalu upload ke ESP32-CAM (Board: AI Thinker ESP32-CAM).
-6. Buka alamat web, tab **Atur Grid**, tandai zona parkir, lalu **Simpan grid**
+6. Buka alamat web, menu **Atur Zona**, klik titik-titik sudut area parkir (poligon), isi kapasitas, lalu **Simpan zona**
    (akan diminta kunci admin).
 
 Catatan versi gratis Render:
 - Server "tidur" jika 15 menit tidak ada akses. Karena ESP32-CAM mengirim foto tiap 30 detik,
   server tetap aktif selama kamera menyala. Foto pertama setelah tidur bisa butuh ±1 menit.
-- Data di server bisa terhapus saat restart atau deploy ulang. Setelah grid dan label selesai,
-  buka tab **Pengaturan → Unduh cadangan data**, lalu upload `grid.json`, `konfig.json`,
+- Data di server bisa terhapus saat restart atau deploy ulang. Setelah zona dan label selesai,
+  buka tab **Pengaturan → Unduh cadangan data**, lalu upload `zona.json`, `konfig.json`,
   `label.json`, dan `kotak.json` ke folder `data/` di GitHub agar dimuat otomatis.
   Foto yang sudah dilabel juga ikut hilang; label tanpa foto tidak dipakai saat evaluasi/latih.
 
@@ -37,8 +37,8 @@ Pakai firmware `parkir_esp32cam.ino` yang asli dengan `SERVER_IP` = IP laptop.
 - **Pemantauan**: foto hasil deteksi, % penuh dan sisa tempat tiap zona, grafik, riwayat.
 - **Live Kamera**: ±1 gambar per detik, hanya saat halaman dibuka.
 - **Tahap Pengolahan**: gambar hasil tiap tahap beserta babnya.
-- **Atur Grid**: seret di atas foto (mouse atau jari) untuk membuat zona dan sel virtual.
-- **Label & Evaluasi**: label status sel (acuan P0-P5) dan label kotak motor (untuk melatih YOLO);
+- **Atur Zona**: klik titik sudut area parkir (3-12 titik) dan isi kapasitas motor tiap zona.
+- **Label & Evaluasi**: label jumlah motor per zona (acuan MAE P0-P4, P6, YOLO) dan label kotak motor (untuk melatih YOLO);
   perhitungan akurasi, precision, recall P0-P5.
 - **Model YOLO**: unduh dataset, unggah model hasil latih.
 - **Pengaturan**: ambang, D0, kernel morfologi, CLAHE, parameter YOLO, cadangan data.

@@ -3,6 +3,10 @@ Server Smart Parking Vision
 - Menerima foto dari ESP32-CAM  : POST /upload
 - Fitur Jeda/Stop Kamera       : POST /api/kamera/jeda
 - Auto-resize foto uji besar   : mencegah HTTP 502 (Out of Memory) di Render Free
+- Zona poligon + kapasitas      : data/zona.json
+- Label jumlah motor per zona   : data/label.json  {foto: {"jumlah": {zona: n}, "uji": bool}}
+- Foto latar kosong (P6)        : data/latar.jpg
+- Metode utama                  : YOLO hasil latih sendiri bila ada, selain itu pipeline klasik
 """
 import csv
 import io
@@ -29,7 +33,9 @@ DI_CLOUD = bool(os.environ.get("RENDER"))
 CAPTURE_DIR = Path(os.environ.get("CAPTURE_DIR", "/tmp/capture" if DI_CLOUD else Path.home() / "capture"))
 HASIL_DIR = BASE / "hasil"
 DATA_DIR = BASE / "data"
-GRID_FILE = DATA_DIR / "grid.json"
+GRID_FILE = DATA_DIR / "grid.json"          # format lama, hanya untuk migrasi
+ZONA_FILE = DATA_DIR / "zona.json"
+LATAR_FILE = DATA_DIR / "latar.jpg"
 KONFIG_FILE = DATA_DIR / "konfig.json"
 LABEL_FILE = DATA_DIR / "label.json"
 KOTAK_FILE = DATA_DIR / "kotak.json"
@@ -75,11 +81,29 @@ def tulis_json(path, isi):
 
 
 def konfig():
-    return {**pipeline.KONFIG_BAWAAN, **baca_json(KONFIG_FILE, {})}
+    return pipeline.gabung_konfig(baca_json(KONFIG_FILE, {}))
 
 
-def grid():
-    return baca_json(GRID_FILE, {"zona": []})
+def zona():
+    z = baca_json(ZONA_FILE, None)
+    if isinstance(z, dict) and isinstance(z.get("zona"), list):
+        return pipeline.rapikan_zona(z["zona"])
+    if GRID_FILE.exists():                      # migrasi otomatis dari grid lama
+        return pipeline.dari_grid_lama(baca_json(GRID_FILE, {}))
+    return []
+
+
+def latar():
+    return cv2.imread(str(LATAR_FILE)) if LATAR_FILE.exists() else None
+
+
+def label_semua():
+    """Hanya label format baru (jumlah per zona). Label sel lama diabaikan."""
+    return {n: v for n, v in baca_json(LABEL_FILE, {}).items() if isinstance(v, dict) and "jumlah" in v}
+
+
+def metode_utama():
+    return "yolo" if yolo.kustom() else "klasik"
 
 
 def nama_baru():
@@ -98,7 +122,7 @@ def daftar_foto():
 
 
 def bersihkan_foto_lama():
-    lbl = baca_json(LABEL_FILE, {})
+    lbl = label_semua()
     ktk = baca_json(KOTAK_FILE, {})
     for nama in daftar_foto()[MAKS_FOTO:]:
         if nama not in lbl and nama not in ktk:
@@ -109,37 +133,69 @@ def bersihkan_foto_lama():
 
 
 # ---------------- proses ----------------
+def hitung_foto(nama, img, zn, k, ref):
+    """Hasil per zona memakai metode utama. Kembalikan (hasil_olah, metode, kotak)."""
+    r = pipeline.olah(img, zn, k, ref)
+    metode, kotak = metode_utama(), []
+    if metode == "yolo":
+        try:
+            h, w = img.shape[:2]
+            kotak = yolo.deteksi_cache(nama, img, float(k["yolo_conf"]))
+            jml = yolo.hitung_per_zona(kotak, zn, w, h)
+            for z in r["zona"]:
+                z["perkiraan_klasik"] = z["perkiraan"]
+                z["perkiraan"] = min(z["kapasitas"], jml.get(z["nama"], 0))
+                pipeline.lengkapi(z, k)
+        except Exception as e:
+            print("YOLO gagal, kembali ke metode klasik:", e)
+            metode = "klasik"
+    return r, metode, kotak
+
+
 def proses_foto(nama, catat=True):
     img = cv2.imread(str(CAPTURE_DIR / nama))
     if img is None:
         raise ValueError("Foto tidak bisa dibaca: " + nama)
-    g = grid()
-    r = pipeline.olah(img, g, konfig())
+    zn, k = zona(), konfig()
+    r, metode, kotak = hitung_foto(nama, img, zn, k, latar())
     with kunci:
-        for k, v in r["tahap"].items():
-            cv2.imwrite(str(HASIL_DIR / f"tahap_{k}.jpg"), v)
-        cv2.imwrite(str(HASIL_DIR / "hasil_terakhir.jpg"), pipeline.gambar_hasil(img, r))
+        for t in ("gray", "clahe", "gauss", "sobel", "morf", "latar"):
+            p = HASIL_DIR / f"tahap_{t}.jpg"
+            if t in r["tahap"]:
+                cv2.imwrite(str(p), r["tahap"][t])
+            elif p.exists():
+                p.unlink()
+        cv2.imwrite(str(HASIL_DIR / "hasil_terakhir.jpg"),
+                    pipeline.gambar_hasil(img, zn, r["zona"], r["masker"] if metode == "klasik" else None, kotak))
         waktu = waktu_dari_nama(nama)
         ringkas = {
             "file": nama,
             "waktu": waktu.isoformat(timespec="seconds"),
             "zona": r["zona"],
-            "sel": [{k: s[k] for k in ("zona", "baris", "kolom", "rasio", "terisi")} for s in r["sel"]],
-            "total_sel": len(r["sel"]),
-            "terisi": sum(z["terisi"] for z in r["zona"]),
-            "grid_ada": bool(g.get("zona")),
+            "metode": metode,
+            "skenario": r["skenario"] if metode == "klasik" else "YOLO",
+            "jumlah_motor": sum(z["perkiraan"] for z in r["zona"]),
+            "kapasitas": sum(z["kapasitas"] for z in r["zona"]),
+            "zona_ada": bool(zn),
+            "latar_ada": LATAR_FILE.exists(),
             "versi": time.time(),
         }
         terakhir["hasil"] = ringkas
-        if catat and g.get("zona"):
+        if catat and zn:
             baru = not LOG_FILE.exists()
             with LOG_FILE.open("a", newline="", encoding="utf-8") as f:
                 w = csv.writer(f)
                 if baru:
                     w.writerow(["waktu", "file", "zona", "terisi", "total", "persen", "sisa"])
                 for z in r["zona"]:
-                    w.writerow([ringkas["waktu"], nama, z["nama"], z["terisi"], z["total"], z["persen"], z["sisa"]])
+                    w.writerow([ringkas["waktu"], nama, z["nama"], z["perkiraan"], z["kapasitas"], z["persen"], z["sisa"]])
     return ringkas
+
+
+def proses_ulang_terakhir():
+    foto = daftar_foto()
+    if foto:
+        proses_foto(foto[0], catat=False)
 
 
 # ---------------- terima foto ----------------
@@ -180,8 +236,8 @@ def upload():
     bersihkan_foto_lama()
     try:
         r = proses_foto(nama, catat=not dari_web)
-        ringkas = {z["nama"]: f'{z["persen"]}%' for z in r["zona"]}
-        print(f"[{datetime.now():%H:%M:%S}] Foto {nama} diterima. Kepadatan: {ringkas or 'grid belum diatur'}")
+        ringkas = {z["nama"]: f'{z["perkiraan"]}/{z["kapasitas"]}' for z in r["zona"]}
+        print(f"[{datetime.now():%H:%M:%S}] Foto {nama} diterima ({r['metode']}). Motor: {ringkas or 'zona belum diatur'}")
         return jsonify(ok=True, file=nama, zona=r["zona"])
     except Exception as e:
         print("Gagal memproses:", e)
@@ -292,22 +348,21 @@ def api_riwayat():
     return jsonify(data=data[-500:])
 
 
-@app.get("/api/grid")
-def api_grid_get():
-    return jsonify(grid())
+@app.get("/api/zona")
+def api_zona_get():
+    return jsonify(zona=zona(), dari_grid_lama=not ZONA_FILE.exists() and GRID_FILE.exists())
 
 
-@app.post("/api/grid")
+@app.post("/api/zona")
 @perlu_kunci
-def api_grid_set():
-    g = request.get_json(force=True)
-    if not isinstance(g, dict) or "zona" not in g:
-        return jsonify(ok=False, pesan="Format grid salah"), 400
-    tulis_json(GRID_FILE, g)
-    foto = daftar_foto()
-    if foto:
-        proses_foto(foto[0], catat=False)
-    return jsonify(ok=True)
+def api_zona_set():
+    isi = request.get_json(force=True) or {}
+    zn = pipeline.rapikan_zona(isi.get("zona"))
+    if isi.get("zona") and not zn:
+        return jsonify(ok=False, pesan="Zona tidak valid (butuh nama unik, 3-12 titik, kapasitas)"), 400
+    tulis_json(ZONA_FILE, {"zona": zn})
+    proses_ulang_terakhir()
+    return jsonify(ok=True, zona=zn)
 
 
 @app.get("/api/konfig")
@@ -320,21 +375,76 @@ def api_konfig_get():
 def api_konfig_set():
     isi = request.get_json(force=True) or {}
     k = konfig()
-    for kunci_ in pipeline.KONFIG_BAWAAN:
-        if kunci_ in isi:
-            k[kunci_] = float(isi[kunci_])
+    angka = ("clahe_clip", "clahe_tile", "gaussian_d0", "kernel_opening", "kernel_closing",
+             "ambang_latar", "yolo_conf", "batas_penuh", "batas_hampir")
+    try:
+        for a in angka:
+            if a in isi:
+                k[a] = float(isi[a])
+        if isi.get("skenario_utama") in pipeline.SKENARIO:
+            k["skenario_utama"] = isi["skenario_utama"]
+        if isinstance(isi.get("f_penuh"), dict):
+            for s_, v in isi["f_penuh"].items():
+                if s_ in pipeline.SKENARIO:
+                    k["f_penuh"][s_] = min(1.0, max(0.02, float(v)))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, pesan="Nilai parameter harus angka"), 400
     tulis_json(KONFIG_FILE, k)
-    foto = daftar_foto()
-    if foto:
-        proses_foto(foto[0], catat=False)
+    proses_ulang_terakhir()
     return jsonify(ok=True, konfig=k)
 
 
+# ---------------- foto latar kosong (P6) ----------------
+@app.get("/api/latar")
+def api_latar_info():
+    if not LATAR_FILE.exists():
+        return jsonify(ada=False)
+    return jsonify(ada=True, waktu=datetime.fromtimestamp(LATAR_FILE.stat().st_mtime).isoformat(timespec="seconds"))
+
+
+@app.post("/api/latar")
+@perlu_kunci
+def api_latar_set():
+    """Jadikan foto tersimpan (json {file}) atau file upload sebagai latar kosong."""
+    f = next(iter(request.files.values()), None)
+    if f:
+        img = cv2.imdecode(np.frombuffer(f.read(), np.uint8), cv2.IMREAD_COLOR)
+    else:
+        nama = nama_aman((request.get_json(silent=True) or {}).get("file", ""))
+        img = cv2.imread(str(CAPTURE_DIR / nama))
+    if img is None:
+        return jsonify(ok=False, pesan="Foto latar tidak bisa dibaca"), 400
+    if img.shape[1] > 800:
+        img = cv2.resize(img, (800, int(img.shape[0] * 800 / img.shape[1])), interpolation=cv2.INTER_AREA)
+    cv2.imwrite(str(LATAR_FILE), img, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
+    proses_ulang_terakhir()
+    return jsonify(ok=True)
+
+
+@app.delete("/api/latar")
+@perlu_kunci
+def api_latar_hapus():
+    LATAR_FILE.unlink(missing_ok=True)
+    proses_ulang_terakhir()
+    return jsonify(ok=True)
+
+
+@app.get("/latar.jpg")
+def api_latar_gambar():
+    if not LATAR_FILE.exists():
+        abort(404)
+    resp = send_from_directory(DATA_DIR, LATAR_FILE.name)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+# ---------------- foto, label jumlah, evaluasi ----------------
 @app.get("/api/foto")
 def api_foto():
-    lbl = baca_json(LABEL_FILE, {})
+    lbl = label_semua()
     ktk = baca_json(KOTAK_FILE, {})
-    return jsonify([{"file": f, "berlabel": f in lbl, "berkotak": f in ktk} for f in daftar_foto()[:200]])
+    return jsonify([{"file": f, "berlabel": f in lbl, "uji": bool(lbl.get(f, {}).get("uji")),
+                     "berkotak": f in ktk} for f in daftar_foto()[:300]])
 
 
 def nama_aman(nama):
@@ -346,6 +456,7 @@ def nama_aman(nama):
 @app.post("/api/proses/<nama>")
 @perlu_kunci
 def api_proses(nama):
+    nama = nama_aman(nama)
     if not (CAPTURE_DIR / nama).exists():
         abort(404)
     return jsonify(proses_foto(nama, catat=False))
@@ -353,70 +464,103 @@ def api_proses(nama):
 
 @app.get("/api/prediksi/<nama>")
 def api_prediksi(nama):
+    """Perkiraan jumlah motor per zona (klasik dan YOLO) untuk mengisi otomatis form label."""
+    nama = nama_aman(nama)
     img = cv2.imread(str(CAPTURE_DIR / nama))
     if img is None:
         abort(404)
-    r = pipeline.olah(img, grid(), konfig())
-    return jsonify(sel=[{k: s[k] for k in ("zona", "baris", "kolom", "rasio", "terisi")} for s in r["sel"]])
+    zn, k = zona(), konfig()
+    r = pipeline.olah(img, zn, k, latar())
+    out = {"klasik": {z["nama"]: z["perkiraan"] for z in r["zona"]}, "yolo": None}
+    if yolo.MODEL_FILE.exists():
+        try:
+            h, w = img.shape[:2]
+            out["yolo"] = yolo.hitung_per_zona(yolo.deteksi_cache(nama, img, float(k["yolo_conf"])), zn, w, h)
+        except Exception as e:
+            out["pesan_yolo"] = str(e)[:200]
+    return jsonify(out)
 
 
 @app.get("/api/label/<nama>")
 def api_label_get(nama):
-    return jsonify(baca_json(LABEL_FILE, {}).get(nama))
+    return jsonify(label_semua().get(nama_aman(nama)))
 
 
 @app.post("/api/label")
 @perlu_kunci
 def api_label_set():
-    isi = request.get_json(force=True)
-    lbl = baca_json(LABEL_FILE, {})
-    lbl[isi["file"]] = [int(x) for x in isi["sel"]]
-    tulis_json(LABEL_FILE, lbl)
-    return jsonify(ok=True, jumlah_foto_berlabel=len(lbl))
+    isi = request.get_json(force=True) or {}
+    nama = nama_aman(isi.get("file", ""))
+    try:
+        jumlah = {str(a): max(0, int(b)) for a, b in (isi.get("jumlah") or {}).items() if b not in (None, "")}
+    except (TypeError, ValueError):
+        return jsonify(ok=False, pesan="Jumlah motor harus bilangan bulat"), 400
+    with kunci:
+        lbl = baca_json(LABEL_FILE, {})
+        if isi.get("hapus"):
+            lbl.pop(nama, None)
+        else:
+            lbl[nama] = {"jumlah": jumlah, "uji": bool(isi.get("uji"))}
+        tulis_json(LABEL_FILE, lbl)
+    return jsonify(ok=True, jumlah_foto_berlabel=len(label_semua()))
 
 
 @app.get("/api/evaluasi")
 def api_evaluasi():
-    lbl = baca_json(LABEL_FILE, {})
-    g = grid()
-    n_sel = len(pipeline.daftar_sel(g))
-    data, nama_data = [], []
-    for nama, label in lbl.items():
+    zn, k, ref = zona(), konfig(), latar()
+    if not zn:
+        return jsonify(ok=False, pesan="Zona belum diatur.")
+    data = []
+    for nama, v in label_semua().items():
         img = cv2.imread(str(CAPTURE_DIR / nama))
-        if img is not None and len(label) == n_sel:
-            data.append((img, g, label))
-            nama_data.append(nama)
+        if img is not None and v["jumlah"]:
+            data.append({"nama": nama, "img": img, "jumlah": v["jumlah"], "uji": v.get("uji", False)})
     if not data:
-        return jsonify(ok=False, pesan="Belum ada foto berlabel yang cocok dengan grid saat ini.")
-    k = konfig()
-    hasil = pipeline.evaluasi(data, k)
+        return jsonify(ok=False, pesan="Belum ada foto yang diberi label jumlah motor.")
+    hasil = pipeline.evaluasi(data, zn, k, ref)
     pesan_yolo = None
     if yolo.MODEL_FILE.exists():
         try:
-            hasil["P5"] = evaluasi_yolo(data, nama_data, k)
+            pred = {}
+            for d in data:
+                h, w = d["img"].shape[:2]
+                jml = yolo.hitung_per_zona(yolo.deteksi_cache(d["nama"], d["img"], float(k["yolo_conf"])), zn, w, h)
+                for zn_, n in jml.items():
+                    pred[(d["nama"], zn_)] = n
+            hasil["skenario"]["YOLO"] = {"nama": yolo.info().get("nama") or "YOLO",
+                                         "kini": pipeline.skor_hitungan(pred, hasil["baris"], k)}
         except Exception as e:
-            pesan_yolo = "P5 (YOLO) gagal dijalankan: " + str(e)[:200]
+            pesan_yolo = "YOLO gagal dijalankan: " + str(e)[:200]
     else:
-        pesan_yolo = "P5 (YOLO) dilewati: model belum ada. Lihat tab Model YOLO."
-    return jsonify(ok=True, jumlah_foto=len(data), hasil=hasil, pesan_yolo=pesan_yolo, yolo=yolo.info())
+        pesan_yolo = "YOLO dilewati karena model belum ada."
+    if ref is None:
+        pesan_yolo = (pesan_yolo + " " if pesan_yolo else "") + "P6 dilewati karena foto latar kosong belum diatur."
+    hasil.pop("baris")
+    return jsonify(ok=True, jumlah_foto=len(data), metode_utama=metode_utama(),
+                   pesan=pesan_yolo, yolo=yolo.info(), **hasil)
 
 
-def evaluasi_yolo(data, nama_data, k):
-    rasio, benar = [], []
-    for (img, g, label), nama in zip(data, nama_data):
-        h, w = img.shape[:2]
-        sel = pipeline.daftar_sel(pipeline.skala_grid(g, w, h))
-        kotak = yolo.deteksi_cache(nama, img, float(k["yolo_conf"]))
-        rasio += yolo.cakupan_sel(sel, kotak, w, h, float(k["margin"]))
-        benar += [int(y) for y in label]
-    return pipeline.metrik_ambang(rasio, benar, k["ambang_yolo"], np.arange(0.05, 0.96, 0.05))
+@app.post("/api/kalibrasi")
+@perlu_kunci
+def api_kalibrasi():
+    """Simpan f_penuh hasil kalibrasi (dikirim web dari tabel evaluasi)."""
+    isi = request.get_json(force=True) or {}
+    k = konfig()
+    for s_, v in (isi.get("f_penuh") or {}).items():
+        if s_ in pipeline.SKENARIO:
+            k["f_penuh"][s_] = min(1.0, max(0.02, float(v)))
+    if isi.get("skenario_utama") in pipeline.SKENARIO:
+        k["skenario_utama"] = isi["skenario_utama"]
+    tulis_json(KONFIG_FILE, k)
+    proses_ulang_terakhir()
+    return jsonify(ok=True, konfig=k)
 
 
 # ---------------- YOLO: label kotak, dataset, model ----------------
 @app.get("/api/yolo/info")
 def api_yolo_info():
     ktk = baca_json(KOTAK_FILE, {})
-    return jsonify(**yolo.info(), foto_berkotak=len(ktk),
+    return jsonify(**yolo.info(), metode_utama=metode_utama(), foto_berkotak=len(ktk),
                    jumlah_kotak=sum(len(v) for v in ktk.values()))
 
 
@@ -521,6 +665,7 @@ def api_yolo_model_upload():
         info = yolo.simpan_model(data, f.filename or "")
     except ValueError as e:
         return jsonify(ok=False, pesan=str(e)), 400
+    proses_ulang_terakhir()
     return jsonify(ok=True, **info)
 
 
@@ -531,6 +676,13 @@ def api_yolo_model_unduh():
     return send_from_directory(yolo.MODEL_DIR, yolo.MODEL_FILE.name, as_attachment=True)
 
 
+@app.get("/api/yolo/meta")
+def api_yolo_meta():
+    if not yolo.META_FILE.exists():
+        abort(404)
+    return send_from_directory(yolo.MODEL_DIR, yolo.META_FILE.name, as_attachment=True)
+
+
 @app.get("/api/info")
 def api_info():
     return jsonify(perlu_kunci=bool(KUNCI_ADMIN), di_cloud=DI_CLOUD)
@@ -538,7 +690,7 @@ def api_info():
 
 @app.get("/api/ekspor")
 def api_ekspor():
-    return jsonify(grid=grid(), konfig=konfig(), label=baca_json(LABEL_FILE, {}), kotak=baca_json(KOTAK_FILE, {}))
+    return jsonify(zona={"zona": zona()}, konfig=konfig(), label=label_semua(), kotak=baca_json(KOTAK_FILE, {}))
 
 
 @app.get("/foto/<path:nama>")

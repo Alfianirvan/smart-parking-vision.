@@ -1067,6 +1067,10 @@
         padding: 8px
       }
     }
+    .btn.kecil {
+      padding: 4px 10px;
+      font-size: 13px
+    }
   </style>
 </head>
 
@@ -1095,8 +1099,8 @@
           </svg><span>Tahap Pengolahan</span></button>
         <button data-tab="grid"><svg class="ic" viewBox="0 0 24 24">
             <rect x="3" y="3" width="18" height="18" rx="2" />
-            <path d="M3 9h18M3 15h18M9 3v18M15 3v18" />
-          </svg><span>Atur Grid</span></button>
+            <path d="M4 7l6-3 8 4 2 9-9 4-7-5z" />
+          </svg><span>Atur Zona</span></button>
         <button data-tab="label"><svg class="ic" viewBox="0 0 24 24">
             <path d="m9 11 3 3L22 4" />
             <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
@@ -1139,13 +1143,13 @@
             <path d="M12 9v4M12 17h.01" />
             <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
           </svg>
-          <div>Grid zona belum diatur. Buka menu <b>Atur Grid</b> untuk menandai area parkir pada foto.</div>
+          <div>Zona parkir belum diatur. Buka menu <b>Atur Zona</b> untuk menandai area parkir pada foto.</div>
         </div>
         <div class="stats">
           <div class="stat"><span>Perkiraan sisa tempat</span><b id="sisaTotal">-</b><span id="sisaSub">motor</span>
           </div>
           <div class="stat"><span>Tingkat terisi</span><b id="pctTotal">-</b><span id="pctSub">&nbsp;</span></div>
-          <div class="stat"><span>Zona dipantau</span><b id="jmlZona">-</b><span id="selSub">&nbsp;</span></div>
+          <div class="stat"><span>Motor terdeteksi</span><b id="jmlZona">-</b><span id="selSub">&nbsp;</span></div>
           <div class="stat"><span>Foto terakhir</span><b id="umurFoto">-</b><span id="jmlFoto">&nbsp;</span></div>
         </div>
         <div class="dua">
@@ -1153,7 +1157,7 @@
             <div class="card-h">
               <h2>Hasil deteksi terakhir</h2><span class="meta kanan" id="metaFoto">-</span>
             </div>
-            <img class="foto" id="fotoHasil" alt="Foto parkiran dengan sel hijau (kosong) dan merah (terisi)">
+            <img class="foto" id="fotoHasil" alt="Foto parkiran dengan zona dan jumlah motor">
           </div>
           <div class="card">
             <div class="card-h">
@@ -1237,34 +1241,42 @@
             <figure><img data-t="morf" alt="Morfologi">
               <figcaption>5. Opening lalu closing<span>Bab 9</span></figcaption>
             </figure>
+            <figure id="figLatar"><img data-t="latar" alt="Pengurangan latar">
+              <figcaption>6. Pengurangan latar (P6)<span>Arithmetic</span></figcaption>
+            </figure>
           </div>
         </div>
       </section>
 
-      <!-- GRID -->
+      <!-- ATUR ZONA -->
       <section class="panel" id="grid">
         <div class="card">
           <div class="card-h">
-            <h2>Zona dan grid virtual</h2>
+            <h2>Zona parkir</h2><span class="meta kanan" id="infoZona"></span>
           </div>
-          <p class="kecil">Seret di atas foto (mouse atau jari) untuk menggambar satu zona. Atur jumlah baris dan kolom
-            sel, kira-kira satu sel seukuran satu motor. Cukup sekali selama posisi kamera tidak berubah.</p>
-          <canvas class="editor" id="kanvasGrid" aria-label="Editor zona parkir"></canvas>
+          <p class="kecil">Klik di atas foto untuk menaruh titik sudut area parkir (3–12 titik). Klik titik pertama atau
+            tekan <b>Selesai zona</b> untuk menutup poligon. Seret titik untuk merapikan. Kapasitas adalah jumlah motor
+            saat zona benar-benar penuh. Bagian yang tertutup atap atau pohon jangan dimasukkan.</p>
+          <div class="baris" style="margin-top:0">
+            <button class="btn garis" id="selesaiZona" disabled>Selesai zona</button>
+            <button class="btn garis" id="batalTitik" disabled>Hapus titik terakhir</button>
+            <span class="meta" id="modeZona">Mode: tambah zona baru</span>
+          </div>
+          <canvas class="editor" id="kanvasGrid" style="cursor:crosshair" aria-label="Editor zona parkir"></canvas>
           <div class="tabel-wadah" style="margin-top:14px">
             <table>
               <thead>
                 <tr>
                   <th>Zona</th>
-                  <th>Baris</th>
-                  <th>Kolom</th>
-                  <th class="angka">Jumlah sel</th>
+                  <th class="angka">Kapasitas (motor)</th>
+                  <th class="angka">Titik</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody id="tabelZona"></tbody>
             </table>
           </div>
-          <div class="baris"><button class="btn" id="simpanGrid">Simpan grid</button><button class="btn bahaya"
+          <div class="baris"><button class="btn" id="simpanGrid">Simpan zona</button><button class="btn bahaya"
               id="hapusGrid">Hapus semua zona</button><span class="pesan" id="pesanGrid"></span></div>
         </div>
       </section>
@@ -1273,7 +1285,7 @@
       <section class="panel" id="label">
         <div class="card">
           <div class="segmen" role="tablist" aria-label="Jenis label">
-            <button class="aktif" data-sub="subSel" role="tab">Status sel (P0–P5)</button>
+            <button class="aktif" data-sub="subSel" role="tab">Jumlah motor per zona</button>
             <button data-sub="subKotak" role="tab">Kotak motor (latih YOLO)</button>
           </div>
           <div class="baris" style="margin-top:0">
@@ -1281,7 +1293,7 @@
                 viewBox="0 0 24 24">
                 <path d="m15 18-6-6 6-6" />
               </svg></button>
-            <select id="pilihFoto" style="flex:1;max-width:380px" aria-label="Pilih foto"></select>
+            <select id="pilihFoto" style="flex:1;max-width:420px" aria-label="Pilih foto"></select>
             <button class="btn garis ikon" id="fotoSesudah" aria-label="Foto berikutnya"><svg class="ic"
                 viewBox="0 0 24 24">
                 <path d="m9 18 6-6-6-6" />
@@ -1289,13 +1301,18 @@
           </div>
 
           <div class="sub aktif" id="subSel">
-            <p class="kecil">Klik sel untuk mengubah status. Label awal diisi dari prediksi sistem, jadi cukup perbaiki
-              yang salah. Label ini acuan kebenaran untuk tabel evaluasi.</p>
-            <div class="keterangan"><span><i style="background:rgba(220,38,38,.55)"></i>Terisi</span><span><i
-                  style="background:rgba(22,163,74,.45)"></i>Kosong</span></div>
-            <canvas class="editor" id="kanvasLabel" style="cursor:pointer" aria-label="Label status sel"></canvas>
+            <p class="kecil">Hitung motor di setiap zona pada foto ini lalu isi angkanya. Angka awal diisi dari
+              perkiraan sistem (YOLO bila ada), jadi cukup perbaiki yang salah. Tandai sekitar 20–30% foto sebagai
+              <b>foto uji</b>; foto lain dipakai untuk kalibrasi.</p>
+            <canvas class="editor" id="kanvasLabel" aria-label="Foto dengan zona parkir"></canvas>
+            <div class="form" id="formJumlah" style="margin-top:14px"></div>
+            <div class="baris">
+              <label class="meta" style="display:flex;gap:8px;align-items:center"><input type="checkbox"
+                  id="tandaUji">Foto uji (tidak dipakai kalibrasi)</label>
+            </div>
             <div class="baris"><button class="btn" id="simpanLabel">Simpan label</button><button class="btn garis"
-                id="semuaKosong">Semua kosong</button><span class="pesan" id="pesanLabel"></span></div>
+                id="isiPrediksi">Isi ulang dari prediksi</button><button class="btn bahaya" id="hapusLabel">Hapus
+                label</button><span class="pesan" id="pesanLabel"></span></div>
           </div>
 
           <div class="sub" id="subKotak">
@@ -1303,22 +1320,20 @@
               memilihnya, lalu tekan <kbd>Delete</kbd> atau tombol Hapus. Foto tanpa motor tetap boleh disimpan (kotak
               kosong). Label kotak dipakai untuk melatih YOLO di Google Colab.</p>
             <div class="baris" style="margin-top:0">
-              <button class="btn garis" id="isiYolo"><svg class="ic" viewBox="0 0 24 24">
-                  <path
-                    d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z" />
-                </svg>Isi otomatis dengan YOLO</button>
+              <button class="btn garis" id="isiYolo">Isi otomatis dengan YOLO</button>
               <button class="btn bahaya" id="hapusKotak" disabled>Hapus kotak terpilih</button>
               <button class="btn bahaya" id="kosongkanKotak">Hapus semua kotak</button>
             </div>
             <canvas class="editor" id="kanvasKotak" aria-label="Label kotak motor"></canvas>
-            <div class="baris"><button class="btn" id="simpanKotak">Simpan kotak</button><span class="pesan"
+            <div class="baris"><button class="btn" id="simpanKotak">Simpan kotak</button><button class="btn garis"
+                id="kotakKeJumlah">Pakai jumlah kotak sebagai label jumlah</button><span class="pesan"
                 id="pesanKotak"></span></div>
           </div>
         </div>
 
         <div class="card">
           <div class="card-h">
-            <h2>Evaluasi skenario P0–P5</h2>
+            <h2>Evaluasi P0–P4, P6, dan YOLO</h2>
             <div class="kanan"><button class="btn" id="hitungEval">Hitung evaluasi</button></div>
           </div>
           <p class="pesan" id="pesanEval" style="margin:0 0 10px"></p>
@@ -1328,20 +1343,25 @@
                 <tr>
                   <th>Skenario</th>
                   <th>Metode</th>
-                  <th class="angka">Akurasi</th>
-                  <th class="angka">Precision</th>
-                  <th class="angka">Recall</th>
-                  <th class="angka">Ambang terbaik</th>
-                  <th class="angka">Akurasi terbaik</th>
+                  <th class="angka">MAE (motor)</th>
+                  <th class="angka">Akurasi status</th>
+                  <th class="angka">Galat total</th>
+                  <th class="angka">f penuh kalibrasi</th>
+                  <th class="angka">MAE setelah kalibrasi</th>
                 </tr>
               </thead>
               <tbody id="tabelEval">
                 <tr>
-                  <td colspan="7" class="meta">Klik <b>Hitung evaluasi</b> setelah ada foto berlabel.</td>
+                  <td colspan="7" class="meta">Klik <b>Hitung evaluasi</b> setelah ada foto berlabel jumlah motor.</td>
                 </tr>
               </tbody>
             </table>
           </div>
+          <p class="kecil" style="margin:12px 0 0">MAE adalah rata-rata selisih jumlah motor per zona (makin kecil makin
+            baik). Akurasi status membandingkan status tersedia / hampir penuh / penuh. f penuh adalah fraksi area
+            tepi saat zona penuh, dipakai untuk mengubah persen area menjadi jumlah motor.</p>
+          <div class="baris"><button class="btn garis" id="pakaiKalibrasi" disabled>Simpan f penuh hasil kalibrasi dan
+              pakai skenario terbaik</button><span class="pesan" id="pesanKalibrasi"></span></div>
         </div>
       </section>
 
@@ -1357,9 +1377,7 @@
             <div><span>Foto berlabel kotak</span><b id="yFoto">-</b></div>
             <div><span>Jumlah kotak motor</span><b id="yKotak">-</b></div>
           </div>
-          <p class="kecil" style="margin:14px 0 0">YOLO dipakai sebagai <b>pembanding P5</b> di tabel evaluasi dan untuk
-            mengisi otomatis label kotak. Kepadatan di Pemantauan tetap dihitung oleh pipeline pengolahan citra (P4).
-          </p>
+          <p class="kecil" style="margin:14px 0 0" id="yPeran">-</p>
         </div>
         <div class="card">
           <div class="card-h">
@@ -1369,9 +1387,9 @@
             <li><span class="no">1</span>
               <div>
                 <h3>Label kotak motor</h3>
-                <p>Minimal sekitar 30–50 foto dengan kondisi berbeda (pagi, siang, ramai, sepi). Mulai dengan <b>Isi
-                    otomatis dengan YOLO</b>, lalu perbaiki.</p><button class="btn garis" id="keLabelKotak">Buka label
-                  kotak</button>
+                <p>Minimal sekitar 50 foto dengan kondisi berbeda (pagi, siang, sore, hujan, ramai, sepi). Mulai dengan
+                  <b>Isi otomatis dengan YOLO</b>, lalu perbaiki kotak yang salah atau terlewat.</p><button
+                  class="btn garis" id="keLabelKotak">Buka label kotak</button>
               </div>
             </li>
             <li><span class="no">2</span>
@@ -1386,20 +1404,21 @@
               <div>
                 <h3>Latih di Google Colab (GPU gratis)</h3>
                 <p>Buka <a href="https://colab.research.google.com" target="_blank"
-                    rel="noopener">colab.research.google.com</a> → <b>Upload</b> → pilih
-                  <code>training/latih_yolo_colab.ipynb</code> dari folder proyek. Jalankan semua sel; hasilnya file
-                  <code>best.onnx</code>.
-                </p>
+                    rel="noopener">colab.research.google.com</a>, pilih <b>Upload</b>, lalu pilih
+                  <code>training/latih_yolo_colab.ipynb</code> dari repositori. Jalankan semua sel; hasilnya file
+                  <code>best.onnx</code>.</p>
               </div>
             </li>
             <li><span class="no">4</span>
               <div>
                 <h3>Unggah model</h3>
-                <p>Server menguji model dulu sebelum memakainya. Simpan juga salinan ke folder <code>model/</code> di
-                  GitHub dengan nama <code>yolo.onnx</code> agar tidak hilang saat Render restart.</p>
+                <p>Server menguji model dulu sebelum memakainya. Setelah terpasang, model hasil latih sendiri menjadi
+                  metode utama di Pemantauan. Simpan juga salinannya di folder <code>model/</code> GitHub dengan nama
+                  <code>yolo.onnx</code> beserta <code>yolo_meta.json</code> agar tidak hilang saat Render restart.</p>
                 <div class="baris" style="margin:0"><label class="btn">Unggah best.onnx<input type="file" accept=".onnx"
                       id="unggahModel" hidden></label><button class="btn garis" id="unduhModel">Unduh model
-                    aktif</button><span class="pesan" id="pesanModel"></span></div>
+                    aktif</button><button class="btn garis" id="unduhMeta">Unduh yolo_meta.json</button><span
+                    class="pesan" id="pesanModel"></span></div>
               </div>
             </li>
           </ol>
@@ -1415,6 +1434,19 @@
           <div class="form" id="formKonfig"></div>
           <div class="baris"><button class="btn" id="simpanKonfig">Simpan dan proses ulang foto terakhir</button><span
               class="pesan" id="pesanKonfig"></span></div>
+        </div>
+        <div class="card">
+          <div class="card-h">
+            <h2>Foto latar kosong (P6)</h2><span class="meta kanan" id="infoLatar">-</span>
+          </div>
+          <p class="kecil">Skenario P6 membandingkan foto baru dengan foto parkiran saat kosong (pengurangan citra).
+            Ambil foto latar saat parkiran sepi, misalnya malam atau hari libur, dengan posisi kamera yang sama.
+            Perbarui bila cuaca atau pencahayaan berubah jauh.</p>
+          <img class="foto" id="fotoLatar" alt="Foto latar kosong" style="display:none;max-height:260px;object-fit:contain">
+          <div class="baris"><button class="btn garis" id="latarDariTerakhir">Jadikan foto terakhir sebagai
+              latar</button><label class="btn garis">Unggah foto latar<input type="file" accept="image/jpeg"
+                id="unggahLatar" hidden></label><button class="btn bahaya" id="hapusLatar">Hapus latar</button><span
+              class="pesan" id="pesanLatar"></span></div>
         </div>
         <div class="card">
           <div class="card-h">
@@ -1487,8 +1519,8 @@
       pantau: ["Pemantauan", "Kepadatan parkiran motor dari foto otomatis ESP32-CAM"],
       live: ["Live Kamera", "Pantau area parkir hampir secara langsung"],
       tahap: ["Tahap Pengolahan", "Hasil setiap tahap pipeline pada foto terakhir"],
-      grid: ["Atur Grid", "Tandai zona parkir dan sel virtual"],
-      label: ["Label & Evaluasi", "Label acuan kebenaran dan perbandingan skenario P0–P5"],
+      grid: ["Atur Zona", "Tandai area parkir sebagai poligon dan isi kapasitasnya"],
+      label: ["Label & Evaluasi", "Jumlah motor acuan dan perbandingan P0–P4, P6, YOLO"],
       yolo: ["Model YOLO", "Label kotak, dataset, dan model pembanding"],
       atur: ["Pengaturan", "Parameter pengolahan citra dan cadangan data"],
     };
@@ -1499,13 +1531,13 @@
       if (tab === "grid") muatGrid();
       if (tab === "label") muatDaftarFoto();
       if (tab === "yolo") muatYolo();
-      if (tab === "atur") { muatKonfig(); muatDaftarFoto(); }
+      if (tab === "atur") { muatKonfig(); muatDaftarFoto(); muatLatar(); }
       aturLive();
     }
     document.querySelectorAll(".menu button").forEach(b => b.onclick = () => bukaTab(b.dataset.tab));
 
     // ---------- pemantauan ----------
-    const STATUS_ZONA = p => p >= 90 ? ["bad", "Penuh"] : p >= 70 ? ["warn", "Hampir penuh"] : ["good", "Tersedia"];
+    const STATUS_ZONA = p => p >= ((status && status.konfig && status.konfig.batas_penuh) || 90) ? ["bad", "Penuh"] : p >= ((status && status.konfig && status.konfig.batas_hampir) || 70) ? ["warn", "Hampir penuh"] : ["good", "Tersedia"];
     const warnaStatus = p => css("--" + STATUS_ZONA(p)[0]);
     function formatUmur(d) { if (d == null) return "-"; d = Math.round(d); return d < 60 ? d + " dtk" : d < 3600 ? Math.round(d / 60) + " mnt" : Math.round(d / 3600) + " jam"; }
     async function perbarui() {
@@ -1516,29 +1548,31 @@
       $("umurFoto").textContent = formatUmur(status.umur_foto_detik);
       $("jmlFoto").textContent = status.jumlah_foto ? `${status.jumlah_foto} foto tersimpan` : "menunggu foto";
       const h = status.hasil;
-      $("bannerGrid").classList.toggle("tampil", !!(h && !h.grid_ada));
+      $("bannerGrid").classList.toggle("tampil", !!(h && !h.zona_ada));
       if (!h) { $("metaFoto").textContent = "Menunggu foto pertama dari ESP32-CAM..."; return; }
       if (versiTampil !== h.versi) {
         versiTampil = h.versi;
         $("fotoHasil").src = "/hasil/hasil_terakhir.jpg?v=" + h.versi;
         document.querySelectorAll("img[data-t]").forEach(i => i.src = `/hasil/tahap_${i.dataset.t}.jpg?v=${h.versi}`);
+        $("figLatar").style.display = h.latar_ada ? "" : "none";
         $("tAsli").src = "/foto/" + encodeURIComponent(h.file);
         muatRiwayat();
       }
-      $("metaFoto").textContent = new Date(h.waktu).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+      const metode = h.metode === "yolo" ? "YOLO latih sendiri" : "Pengolahan citra " + h.skenario;
+      $("metaFoto").textContent = new Date(h.waktu).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) + " · " + metode;
       $("kartuZona").innerHTML = h.zona.length ? h.zona.map(z => {
         const [k, t] = STATUS_ZONA(z.persen); return `
     <div class="zona"><div class="atas"><b>Zona ${esc(z.nama)}</b><span class="lencana ${k}">${t}</span><span class="pct">${z.persen}%</span></div>
     <div class="bar"><div style="width:${z.persen}%;background:${warnaStatus(z.persen)}"></div></div>
-    <div class="meta">${z.terisi} dari ${z.total} sel terisi · sisa ±${z.sisa} motor</div></div>`;
+    <div class="meta">±${z.perkiraan} dari ${z.kapasitas} motor · sisa ±${z.sisa} tempat${h.metode === "klasik" ? ` · area ${Math.round(z.fraksi * 100)}%` : ""}</div></div>`;
       }).join("")
-        : '<p class="kecil">Belum ada zona. Atur di menu Atur Grid.</p>';
-      const tot = h.zona.reduce((a, z) => a + z.total, 0), isi = h.zona.reduce((a, z) => a + z.terisi, 0);
-      $("sisaTotal").textContent = tot ? `±${tot - isi}` : "-";
+        : '<p class="kecil">Belum ada zona. Atur di menu Atur Zona.</p>';
+      const tot = h.kapasitas || 0, isi = h.jumlah_motor || 0;
+      $("sisaTotal").textContent = tot ? `±${Math.max(0, tot - isi)}` : "-";
       $("pctTotal").textContent = tot ? Math.round(isi / tot * 100) + "%" : "-";
-      $("pctSub").textContent = tot ? `${isi} dari ${tot} sel` : " ";
-      $("jmlZona").textContent = h.zona.length || "-";
-      $("selSub").textContent = tot ? `${tot} sel virtual` : " ";
+      $("pctSub").textContent = tot ? `kapasitas ${tot} motor` : " ";
+      $("jmlZona").textContent = tot ? "±" + isi : "-";
+      $("selSub").textContent = h.zona.length ? `di ${h.zona.length} zona` : " ";
     }
 
     async function muatRiwayat() {
@@ -1651,20 +1685,19 @@
     // ---------- utilitas kanvas ----------
     function posisi(ev, kanvas) { const r = kanvas.getBoundingClientRect(); return [(ev.clientX - r.left) * kanvas.width / r.width, (ev.clientY - r.top) * kanvas.height / r.height]; }
     function skalaHuruf(kanvas) { return Math.max(1, kanvas.width / 900); }
-    function gambarSel(ctx, z, warnaFn) {
-      const b = z.baris, k = z.kolom, cw = z.w / k, ch = z.h / b, s = skalaHuruf(ctx.canvas);
-      for (let r = 0; r < b; r++) for (let c = 0; c < k; c++) {
-        const w = warnaFn ? warnaFn(r, c) : null;
-        if (w) { ctx.fillStyle = w; ctx.fillRect(z.x + c * cw, z.y + r * ch, cw, ch); }
-        ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = s; ctx.strokeRect(z.x + c * cw, z.y + r * ch, cw, ch);
-      }
-      ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 3 * s; ctx.strokeRect(z.x, z.y, z.w, z.h);
+    const WARNA_ZONA = ["#2563eb", "#d97706", "#059669", "#db2777", "#7c3aed", "#0891b2", "#65a30d", "#dc2626"];
+    // Gambar poligon zona. Titik tersimpan dalam koordinat 0..1, dikali ukuran kanvas.
+    function gambarZona(ctx, z, i, teks) {
+      const W = ctx.canvas.width, H = ctx.canvas.height, s = skalaHuruf(ctx.canvas), w = WARNA_ZONA[i % WARNA_ZONA.length];
+      if (!z.titik.length) return;
+      ctx.beginPath(); z.titik.forEach(([x, y], j) => j ? ctx.lineTo(x * W, y * H) : ctx.moveTo(x * W, y * H)); ctx.closePath();
+      ctx.fillStyle = w + "22"; ctx.fill(); ctx.strokeStyle = w; ctx.lineWidth = 3 * s; ctx.stroke();
+      const xs = z.titik.map(p => p[0] * W), ys = z.titik.map(p => p[1] * H);
+      const x0 = Math.min(...xs), y0 = Math.max(22 * s, Math.min(...ys));
       ctx.font = `600 ${Math.round(14 * s)}px DM Sans, sans-serif`;
-      const teks = "Zona " + z.nama, tw = ctx.measureText(teks).width + 12 * s;
-      ctx.fillStyle = "#1d4ed8"; ctx.fillRect(z.x, z.y - 22 * s, tw, 22 * s);
-      ctx.fillStyle = "#fff"; ctx.fillText(teks, z.x + 6 * s, z.y - 6 * s);
+      const t = teks || `Zona ${z.nama} · ${z.kapasitas} motor`, tw = ctx.measureText(t).width + 12 * s;
+      ctx.fillStyle = w; ctx.fillRect(x0, y0 - 22 * s, tw, 22 * s); ctx.fillStyle = "#fff"; ctx.fillText(t, x0 + 6 * s, y0 - 6 * s);
     }
-    // Seret dengan mouse, pena, atau jari (Pointer Events). onSelesai(x, y, w, h) atau onKlik(px, py).
     function editorKotak(kanvas, { onGerak, onSelesai, onKlik }) {
       let awal = null;
       kanvas.addEventListener("pointerdown", e => { if (!kanvas.width) return; awal = posisi(e, kanvas); kanvas.setPointerCapture(e.pointerId); });
@@ -1678,13 +1711,15 @@
       kanvas.addEventListener("pointercancel", () => { awal = null; onSelesai(null); });
     }
 
-    // ---------- atur grid ----------
+    // ---------- atur zona (poligon) ----------
     const kg = $("kanvasGrid"), cg = kg.getContext("2d"); const imgGrid = new Image();
-    let seretGrid = null;
+    let zonaData = [], draf = [], seretTitik = null, zonaBerubah = false;
     async function muatGrid() {
       await aman("pesanGrid", async () => {
-        gridData = await api("/api/grid");
-        if (!status || !status.hasil) { tulisPesan("pesanGrid", "Belum ada foto. Kirim foto dari ESP32-CAM atau unggah foto uji dulu."); return; }
+        const r = await api("/api/zona");
+        zonaData = r.zona; draf = []; zonaBerubah = !!r.dari_grid_lama;
+        tulisPesan("pesanGrid", r.dari_grid_lama ? "Zona diubah otomatis dari grid lama (kapasitas = baris × kolom). Periksa lalu simpan." : "");
+        if (!status || !status.hasil) { tulisPesan("pesanGrid", "Belum ada foto. Kirim foto dari ESP32-CAM atau unggah foto uji dulu."); tabelZona(); return; }
         imgGrid.onload = () => { kg.width = imgGrid.naturalWidth; kg.height = imgGrid.naturalHeight; gambarKanvasGrid(); };
         imgGrid.src = "/foto/" + encodeURIComponent(status.hasil.file);
         tabelZona();
@@ -1692,50 +1727,95 @@
     }
     function gambarKanvasGrid() {
       if (!kg.width) return;
+      const W = kg.width, H = kg.height, s = skalaHuruf(kg);
       cg.drawImage(imgGrid, 0, 0);
-      gridData.zona.forEach(z => gambarSel(cg, z));
-      if (seretGrid) { const [[a, b], [c, d]] = seretGrid; cg.strokeStyle = "#60a5fa"; cg.setLineDash([6, 4]); cg.lineWidth = 2 * skalaHuruf(kg); cg.strokeRect(a, b, c - a, d - b); cg.setLineDash([]); }
+      zonaData.forEach((z, i) => gambarZona(cg, z, i));
+      zonaData.forEach(z => z.titik.forEach(([x, y]) => { cg.fillStyle = "#fff"; cg.beginPath(); cg.arc(x * W, y * H, 5 * s, 0, 7); cg.fill(); cg.strokeStyle = "#111"; cg.lineWidth = 1.5 * s; cg.stroke(); }));
+      if (draf.length) {
+        cg.strokeStyle = "#facc15"; cg.lineWidth = 3 * s; cg.setLineDash([8 * s, 5 * s]);
+        cg.beginPath(); draf.forEach(([x, y], j) => j ? cg.lineTo(x * W, y * H) : cg.moveTo(x * W, y * H)); cg.stroke(); cg.setLineDash([]);
+        draf.forEach(([x, y], j) => { cg.fillStyle = j ? "#facc15" : "#ef4444"; cg.beginPath(); cg.arc(x * W, y * H, (j ? 5 : 8) * s, 0, 7); cg.fill(); });
+      }
+      $("selesaiZona").disabled = draf.length < 3; $("batalTitik").disabled = !draf.length;
+      $("modeZona").textContent = draf.length ? `Menggambar zona baru: ${draf.length} titik (klik titik merah untuk menutup)` : "Mode: tambah zona baru";
     }
-    editorKotak(kg, {
-      onGerak: (a, b) => { seretGrid = [a, b]; gambarKanvasGrid(); },
-      onSelesai: (x, y, w, h) => {
-        seretGrid = null;
-        if (x != null && w >= 20 && h >= 20) {
-          const nama = String.fromCharCode(65 + gridData.zona.length);
-          gridData.zona.push({ nama, x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h), baris: 2, kolom: Math.max(1, Math.round(w / 70)) });
-          tabelZona();
-        }
-        gambarKanvasGrid();
-      },
-    });
     function tabelZona() {
-      const tb = $("tabelZona");
-      tb.innerHTML = gridData.zona.map((z, i) => `<tr><td><input value="${esc(z.nama)}" data-i="${i}" data-k="nama" style="width:70px" aria-label="Nama zona"></td>
-    <td><input type="number" min="1" max="20" value="${z.baris}" data-i="${i}" data-k="baris" aria-label="Baris"></td>
-    <td><input type="number" min="1" max="40" value="${z.kolom}" data-i="${i}" data-k="kolom" aria-label="Kolom"></td>
-    <td class="angka">${z.baris * z.kolom}</td><td><button class="btn bahaya" data-hapus="${i}" style="padding:5px 10px">Hapus</button></td></tr>`).join("")
-        || '<tr><td colspan="5" class="meta">Belum ada zona. Seret di atas foto untuk membuat zona.</td></tr>';
-      tb.querySelectorAll("input").forEach(inp => inp.onchange = () => {
-        const z = gridData.zona[inp.dataset.i]; z[inp.dataset.k] = inp.dataset.k === "nama" ? inp.value.trim() || z.nama : Math.max(1, parseInt(inp.value) || 1);
-        tabelZona(); gambarKanvasGrid();
+      const tb = $("tabelZona"); tb.textContent = "";
+      $("infoZona").textContent = zonaData.length ? `${zonaData.length} zona · kapasitas total ${zonaData.reduce((a, z) => a + z.kapasitas, 0)} motor` : "";
+      if (!zonaData.length) { tb.innerHTML = '<tr><td colspan="4" class="meta">Belum ada zona. Klik di foto untuk mulai.</td></tr>'; return; }
+      zonaData.forEach((z, i) => {
+        const tr = tb.insertRow();
+        tr.innerHTML = `<td><input type="text" value="${esc(z.nama)}" maxlength="20" style="width:110px" aria-label="Nama zona"></td>
+          <td class="angka"><input type="number" min="1" max="500" value="${z.kapasitas}" style="width:90px" aria-label="Kapasitas"></td>
+          <td class="angka">${z.titik.length}</td><td class="angka"><button class="btn bahaya kecil">Hapus</button></td>`;
+        const [n, k] = tr.querySelectorAll("input");
+        n.onchange = () => { z.nama = n.value.trim() || z.nama; zonaBerubah = true; gambarKanvasGrid(); };
+        k.onchange = () => { z.kapasitas = Math.max(1, parseInt(k.value) || 1); zonaBerubah = true; gambarKanvasGrid(); tabelZona(); };
+        tr.querySelector("button").onclick = () => { zonaData.splice(i, 1); zonaBerubah = true; gambarKanvasGrid(); tabelZona(); };
       });
-      tb.querySelectorAll("[data-hapus]").forEach(b => b.onclick = () => { gridData.zona.splice(b.dataset.hapus, 1); tabelZona(); gambarKanvasGrid(); });
     }
-    $("simpanGrid").onclick = () => aman("pesanGrid", async () => {
-      gridData.lebar = kg.width; gridData.tinggi = kg.height;
-      await kirimJSON("/api/grid", gridData); tulisPesan("pesanGrid", "Grid tersimpan. Foto terakhir sudah diproses ulang.", "ok"); versiTampil = null; perbarui();
+    function titikDekat(px, py) {
+      const W = kg.width, H = kg.height, r = 14 * skalaHuruf(kg);
+      for (let i = 0; i < zonaData.length; i++) for (let j = 0; j < zonaData[i].titik.length; j++) {
+        const [x, y] = zonaData[i].titik[j]; if (Math.hypot(x * W - px, y * H - py) < r) return [i, j];
+      }
+      return null;
+    }
+    function tutupDraf() {
+      if (draf.length < 3) return;
+      const ada = new Set(zonaData.map(z => z.nama));
+      let saran = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").find(c => !ada.has(c)) || String(zonaData.length + 1);
+      const nama = (prompt("Nama zona:", saran) || "").trim();
+      if (!nama) return;
+      if (ada.has(nama)) { alert("Nama zona sudah dipakai."); return; }
+      const kap = parseInt(prompt(`Kapasitas zona ${nama} (jumlah motor saat penuh):`, "10"));
+      if (!(kap > 0)) return;
+      zonaData.push({ nama, kapasitas: kap, titik: draf.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)]) });
+      draf = []; zonaBerubah = true; gambarKanvasGrid(); tabelZona();
+      tulisPesan("pesanGrid", `Zona ${nama} ditambahkan (belum disimpan).`);
+    }
+    kg.addEventListener("pointerdown", e => {
+      if (!kg.width) return;
+      const [px, py] = posisi(e, kg);
+      if (!draf.length) { const t = titikDekat(px, py); if (t) { seretTitik = t; kg.setPointerCapture(e.pointerId); return; } }
+      const W = kg.width, H = kg.height;
+      if (draf.length >= 3 && Math.hypot(draf[0][0] * W - px, draf[0][1] * H - py) < 16 * skalaHuruf(kg)) { tutupDraf(); return; }
+      if (draf.length >= 12) { tulisPesan("pesanGrid", "Maksimal 12 titik per zona.", "galat"); return; }
+      draf.push([px / W, py / H]); gambarKanvasGrid();
     });
-    $("hapusGrid").onclick = () => { if (confirm("Hapus semua zona?")) { gridData.zona = []; tabelZona(); gambarKanvasGrid(); } };
+    kg.addEventListener("pointermove", e => {
+      if (!seretTitik) return;
+      const [px, py] = posisi(e, kg), [i, j] = seretTitik;
+      zonaData[i].titik[j] = [Math.min(1, Math.max(0, px / kg.width)), Math.min(1, Math.max(0, py / kg.height))];
+      zonaBerubah = true; gambarKanvasGrid();
+    });
+    kg.addEventListener("pointerup", () => { if (seretTitik) { seretTitik = null; zonaData.forEach(z => z.titik = z.titik.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)])); } });
+    $("selesaiZona").onclick = tutupDraf;
+    $("batalTitik").onclick = () => { draf.pop(); gambarKanvasGrid(); };
+    document.addEventListener("keydown", e => {
+      if (!$("grid").classList.contains("aktif") || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+      if (e.key === "Enter") tutupDraf();
+      if (e.key === "Escape") { draf = []; gambarKanvasGrid(); }
+      if (e.key === "Backspace" || (e.key === "z" && (e.ctrlKey || e.metaKey))) { e.preventDefault(); draf.pop(); gambarKanvasGrid(); }
+    });
+    $("simpanGrid").onclick = () => aman("pesanGrid", async () => {
+      if (draf.length) { tulisPesan("pesanGrid", "Selesaikan atau batalkan zona yang sedang digambar dulu.", "galat"); return; }
+      const r = await kirimJSON("/api/zona", { zona: zonaData });
+      zonaData = r.zona; zonaBerubah = false; tabelZona(); gambarKanvasGrid();
+      tulisPesan("pesanGrid", `Tersimpan (${zonaData.length} zona). Foto terakhir diproses ulang.`, "ok"); versiTampil = null; perbarui();
+    });
+    $("hapusGrid").onclick = () => { if (confirm("Hapus semua zona? (baru berlaku setelah disimpan)")) { zonaData = []; draf = []; zonaBerubah = true; gambarKanvasGrid(); tabelZona(); } };
+
     // ---------- label: pilih foto ----------
     let fotoLabel = null, subAktif = "subSel";
     async function muatDaftarFoto() {
       try { daftarFoto = await api("/api/foto"); } catch (e) { return; }
-      const opsi = daftarFoto.map(f => `<option value="${esc(f.file)}">${f.berlabel ? "✓ sel " : ""}${f.berkotak ? "▣ kotak " : ""}${esc(f.file)}</option>`).join("")
+      const opsi = daftarFoto.map(f => `<option value="${esc(f.file)}">${f.berlabel ? (f.uji ? "✓ uji " : "✓ latih ") : ""}${f.berkotak ? "▣ kotak " : ""}${esc(f.file)}</option>`).join("")
         || '<option value="">Belum ada foto</option>';
       const lama = $("pilihFoto").value;
       $("pilihFoto").innerHTML = opsi; $("pilihFotoLama").innerHTML = opsi;
       if (lama && daftarFoto.some(f => f.file === lama)) $("pilihFoto").value = lama;
-      if ($("label").classList.contains("aktif") && daftarFoto.length) bukaFoto($("pilihFoto").value);
+      if ($("label").classList.contains("aktif") && daftarFoto.length && $("pilihFoto").value !== fotoLabel) bukaFoto($("pilihFoto").value);
     }
     function bukaFoto(nama) { if (!nama) return; fotoLabel = nama; subAktif === "subSel" ? muatLabel(nama) : muatKotak(nama); }
     $("pilihFoto").onchange = e => bukaFoto(e.target.value);
@@ -1752,38 +1832,44 @@
       bukaFoto($("pilihFoto").value);
     });
 
-    // ---------- label status sel ----------
+    // ---------- label jumlah motor per zona ----------
     const kl = $("kanvasLabel"), cl = kl.getContext("2d"); const imgLabel = new Image();
-    let labelSel = [];
     async function muatLabel(nama) {
       await aman("pesanLabel", async () => {
-        gridData = await api("/api/grid");
-        if (!gridData.zona.length) { tulisPesan("pesanLabel", "Atur grid dulu di menu Atur Grid."); return; }
+        zonaData = (await api("/api/zona")).zona;
+        if (!zonaData.length) { tulisPesan("pesanLabel", "Atur zona dulu di menu Atur Zona."); $("formJumlah").innerHTML = ""; return; }
         const ada = await api("/api/label/" + encodeURIComponent(nama));
-        if (ada) labelSel = ada; else { const p = await api("/api/prediksi/" + encodeURIComponent(nama)); labelSel = p.sel.map(s => s.terisi ? 1 : 0); }
-        tulisPesan("pesanLabel", ada ? "Label tersimpan dimuat." : "Label awal dari prediksi sistem. Perbaiki lalu simpan.");
-        imgLabel.onload = () => { kl.width = imgLabel.naturalWidth; kl.height = imgLabel.naturalHeight; gambarLabel(); };
+        $("formJumlah").innerHTML = zonaData.map(z => `<label for="j_${esc(z.nama)}">Zona ${esc(z.nama)}</label>
+          <input type="number" min="0" max="${z.kapasitas * 2}" id="j_${esc(z.nama)}" data-zona="${esc(z.nama)}" style="max-width:120px">
+          <span class="meta kecil-form">kapasitas ${z.kapasitas} motor</span>`).join("");
+        $("tandaUji").checked = !!(ada && ada.uji);
+        imgLabel.onload = () => { kl.width = imgLabel.naturalWidth; kl.height = imgLabel.naturalHeight; cl.drawImage(imgLabel, 0, 0); zonaData.forEach((z, i) => gambarZona(cl, z, i, "Zona " + z.nama)); };
         imgLabel.src = "/foto/" + encodeURIComponent(nama);
+        if (ada) { isiForm(ada.jumlah); tulisPesan("pesanLabel", "Label tersimpan dimuat."); }
+        else await isiDariPrediksi();
       });
     }
-    function skalaZona(z, kanvas) { const sx = kanvas.width / (gridData.lebar || kanvas.width), sy = kanvas.height / (gridData.tinggi || kanvas.height); return { ...z, x: z.x * sx, y: z.y * sy, w: z.w * sx, h: z.h * sy }; }
-    function gambarLabel() {
-      cl.drawImage(imgLabel, 0, 0); let i = 0;
-      gridData.zona.forEach(z0 => gambarSel(cl, skalaZona(z0, kl), () => labelSel[i++] ? "rgba(220,38,38,.45)" : "rgba(22,163,74,.35)"));
+    function isiForm(j) { document.querySelectorAll("#formJumlah input").forEach(i => i.value = j && i.dataset.zona in j ? j[i.dataset.zona] : ""); }
+    async function isiDariPrediksi() {
+      tulisPesan("pesanLabel", "Mengambil perkiraan sistem...");
+      const p = await api("/api/prediksi/" + encodeURIComponent(fotoLabel));
+      const pakai = p.yolo && Object.values(p.yolo).some(v => v > 0) ? "yolo" : "klasik";
+      isiForm(p[pakai]);
+      tulisPesan("pesanLabel", `Belum disimpan. Angka diisi dari perkiraan ${pakai === "yolo" ? "YOLO" : "pengolahan citra"}; hitung ulang dan perbaiki.`);
     }
-    kl.addEventListener("click", e => {
-      const [px, py] = posisi(e, kl); let i = 0;
-      for (const z0 of gridData.zona) {
-        const z = skalaZona(z0, kl), cw = z.w / z.kolom, ch = z.h / z.baris;
-        for (let r = 0; r < z.baris; r++) for (let c = 0; c < z.kolom; c++, i++)
-          if (px >= z.x + c * cw && px < z.x + (c + 1) * cw && py >= z.y + r * ch && py < z.y + (r + 1) * ch) { labelSel[i] = labelSel[i] ? 0 : 1; gambarLabel(); return; }
-      }
-    });
-    $("semuaKosong").onclick = () => { labelSel = labelSel.map(() => 0); gambarLabel(); };
+    $("isiPrediksi").onclick = () => aman("pesanLabel", isiDariPrediksi);
     $("simpanLabel").onclick = () => aman("pesanLabel", async () => {
       if (!fotoLabel) return;
-      const r = await kirimJSON("/api/label", { file: fotoLabel, sel: labelSel });
-      tulisPesan("pesanLabel", `Label tersimpan. Total ${r.jumlah_foto_berlabel} foto berlabel.`, "ok"); muatDaftarFoto();
+      const jumlah = {}; let kosong = 0;
+      document.querySelectorAll("#formJumlah input").forEach(i => { if (i.value === "") kosong++; else jumlah[i.dataset.zona] = parseInt(i.value); });
+      if (kosong) { tulisPesan("pesanLabel", "Isi semua zona (0 bila kosong).", "galat"); return; }
+      const r = await kirimJSON("/api/label", { file: fotoLabel, jumlah, uji: $("tandaUji").checked });
+      tulisPesan("pesanLabel", `Tersimpan. Total ${r.jumlah_foto_berlabel} foto berlabel.`, "ok");
+      await muatDaftarFoto(); geserFoto(1);
+    });
+    $("hapusLabel").onclick = () => aman("pesanLabel", async () => {
+      if (!fotoLabel || !confirm("Hapus label jumlah motor foto ini?")) return;
+      await kirimJSON("/api/label", { file: fotoLabel, hapus: true }); tulisPesan("pesanLabel", "Label dihapus.", "ok"); muatDaftarFoto();
     });
 
     // ---------- label kotak motor (YOLO) ----------
@@ -1791,6 +1877,7 @@
     let kotak = [], kotakPilih = -1, seretKotak = null, kotakBerubah = false;
     async function muatKotak(nama) {
       await aman("pesanKotak", async () => {
+        zonaData = (await api("/api/zona")).zona;
         const ada = await api("/api/kotak/" + encodeURIComponent(nama));
         kotak = ada || []; kotakPilih = -1; kotakBerubah = false; pilihKotak(-1);
         imgKotak.onload = async () => {
@@ -1811,6 +1898,7 @@
       if (!kk.width) return;
       const s = skalaHuruf(kk);
       ck.drawImage(imgKotak, 0, 0);
+      ck.globalAlpha = .55; zonaData.forEach((z, i) => gambarZona(ck, z, i, "Zona " + z.nama)); ck.globalAlpha = 1;
       kotak.forEach((b, i) => {
         const pilih = i === kotakPilih;
         ck.fillStyle = pilih ? "rgba(250,204,21,.25)" : "rgba(59,130,246,.12)"; ck.fillRect(...b);
@@ -1833,7 +1921,6 @@
       },
       onKlik: (px, py) => {
         seretKotak = null;
-        // Kotak terkecil yang memuat titik klik (supaya kotak bertumpuk tetap bisa dipilih).
         let terpilih = -1, luas = Infinity;
         kotak.forEach(([x, y, w, h], i) => { if (px >= x && px <= x + w && py >= y && py <= y + h && w * h < luas) { terpilih = i; luas = w * h; } });
         pilihKotak(terpilih);
@@ -1856,26 +1943,64 @@
       kotakBerubah = false;
       tulisPesan("pesanKotak", `Tersimpan (${kotak.length} kotak). Total ${r.foto_berkotak} foto berlabel kotak.`, "ok"); muatDaftarFoto();
     });
+    // Titik tengah kotak di dalam poligon -> dihitung untuk zona itu (sama seperti server).
+    function dalamPoligon(x, y, pts) {
+      let d = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [xi, yi] = pts[i], [xj, yj] = pts[j];
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) d = !d;
+      }
+      return d;
+    }
+    $("kotakKeJumlah").onclick = () => aman("pesanKotak", async () => {
+      if (!fotoLabel || !zonaData.length) return;
+      const jumlah = Object.fromEntries(zonaData.map(z => [z.nama, 0]));
+      kotak.forEach(([x, y, w, h]) => {
+        const cx = (x + w / 2) / kk.width, cy = (y + h / 2) / kk.height, z = zonaData.find(z => dalamPoligon(cx, cy, z.titik));
+        if (z) jumlah[z.nama]++;
+      });
+      const lama = await api("/api/label/" + encodeURIComponent(fotoLabel));
+      await kirimJSON("/api/label", { file: fotoLabel, jumlah, uji: !!(lama && lama.uji) });
+      tulisPesan("pesanKotak", "Label jumlah disimpan: " + Object.entries(jumlah).map(([k, v]) => `${k}=${v}`).join(", "), "ok"); muatDaftarFoto();
+    });
 
     // ---------- evaluasi ----------
-    const KET = { P0: "Grayscale + Sobel", P1: "P0 + CLAHE", P2: "P1 + Gaussian", P3: "P0 + morfologi", P4: "Semua tahap", P5: "YOLO (deteksi motor)" };
+    let hasilEval = null;
     $("hitungEval").onclick = () => aman("pesanEval", async () => {
-      tulisPesan("pesanEval", "Menghitung... (P5 bisa butuh beberapa detik per foto saat pertama kali)");
+      tulisPesan("pesanEval", "Menghitung... (YOLO bisa butuh beberapa detik per foto saat pertama kali)");
       $("hitungEval").disabled = true;
       try {
         const r = await api("/api/evaluasi");
         if (!r.ok) { tulisPesan("pesanEval", r.pesan); return; }
-        const sel = Object.values(r.hasil)[0].jumlah_sel;
-        tulisPesan("pesanEval", `Dari ${r.jumlah_foto} foto berlabel (${sel} sel).` + (r.pesan_yolo ? " " + r.pesan_yolo : ""));
-        const terbaik = Math.max(...Object.values(r.hasil).map(h => h.terbaik.akurasi));
+        hasilEval = r;
+        const bagi = r.terpisah ? `kalibrasi dari ${r.jumlah_latih} zona-foto latih, skor dari ${r.jumlah_uji} zona-foto uji`
+          : `semua ${r.jumlah_uji} zona-foto dipakai untuk kalibrasi dan skor (tandai sebagian sebagai foto uji agar adil)`;
+        tulisPesan("pesanEval", `${r.jumlah_foto} foto berlabel; ${bagi}.` + (r.pesan ? " " + r.pesan : ""));
+        const baris = Object.entries(r.skenario).filter(([, h]) => h);
+        const maeAkhir = h => (h.kalibrasi || h.kini).mae;
+        const terbaik = Math.min(...baris.map(([, h]) => maeAkhir(h)));
         const tb = $("tabelEval"); tb.textContent = "";
-        Object.entries(r.hasil).forEach(([k, h]) => {
-          const tr = tb.insertRow(); if (h.terbaik.akurasi === terbaik) tr.className = "terbaik";
-          const kol = [[`<b>${k}</b>`], [esc(KET[k] || k) + (k === "P5" && r.yolo && r.yolo.nama ? `<div class="meta">${esc(r.yolo.nama)}</div>` : "")],
-          [h.ambang_kini.akurasi + "%", 1], [h.ambang_kini.precision + "%", 1], [h.ambang_kini.recall + "%", 1], [h.ambang_terbaik, 1], [`<b>${h.terbaik.akurasi}%</b>`, 1]];
+        baris.forEach(([k, h]) => {
+          const tr = tb.insertRow(); if (maeAkhir(h) === terbaik) tr.className = "terbaik";
+          const utama = (r.metode_utama === "yolo" && k === "YOLO") || (r.metode_utama === "klasik" && status && status.konfig && status.konfig.skenario_utama === k);
+          const kol = [[`<b>${k}</b>` + (utama ? ' <span class="lencana good">utama</span>' : "")], [esc(h.nama)],
+          [h.kini.mae, 1], [h.kini.akurasi_status + "%", 1], [h.kini.galat_total_persen == null ? "-" : h.kini.galat_total_persen + "%", 1],
+          [h.f_kalibrasi == null ? "-" : `${h.f_kini} → ${h.f_kalibrasi}`, 1], [h.kalibrasi ? `<b>${h.kalibrasi.mae}</b>` : `<b>${h.kini.mae}</b>`, 1]];
           kol.forEach(([isi, angka]) => { const c = tr.insertCell(); c.innerHTML = isi; if (angka) c.className = "angka"; });
         });
+        $("pakaiKalibrasi").disabled = false;
       } finally { $("hitungEval").disabled = false; }
+    });
+    $("pakaiKalibrasi").onclick = () => aman("pesanKalibrasi", async () => {
+      if (!hasilEval) return;
+      const f = {}; let best = null, maeMin = Infinity;
+      Object.entries(hasilEval.skenario).forEach(([k, h]) => {
+        if (!h || !h.kalibrasi) return; f[k] = h.f_kalibrasi;
+        if (h.kalibrasi.mae < maeMin) { maeMin = h.kalibrasi.mae; best = k; }
+      });
+      await kirimJSON("/api/kalibrasi", { f_penuh: f, skenario_utama: best });
+      tulisPesan("pesanKalibrasi", `Tersimpan. Skenario klasik utama sekarang ${best}.` + (hasilEval.metode_utama === "yolo" ? " (Pemantauan tetap memakai YOLO latih sendiri.)" : ""), "ok");
+      versiTampil = null; perbarui();
     });
 
     // ---------- model YOLO ----------
@@ -1886,7 +2011,10 @@
         $("yUkuran").textContent = y.ukuran_mb ? y.ukuran_mb + " MB" : "-";
         $("yFoto").textContent = y.foto_berkotak; $("yKotak").textContent = y.jumlah_kotak;
         $("lencanaModel").innerHTML = !y.model_ada ? '<span class="lencana bad">Tidak ada model</span>'
-          : y.sumber === "kustom" ? '<span class="lencana good">Hasil latih sendiri</span>' : '<span class="lencana warn">Pra-latih (belum dilatih ulang)</span>';
+          : y.sumber === "kustom" ? '<span class="lencana good">Hasil latih sendiri</span>' : '<span class="lencana warn">Pra-latih COCO</span>';
+        $("yPeran").innerHTML = y.metode_utama === "yolo"
+          ? "Model latih sendiri sedang dipakai sebagai <b>metode utama</b> di Pemantauan (jumlah motor = kotak yang titik tengahnya di dalam zona). Pipeline pengolahan citra tetap dihitung sebagai pembanding."
+          : "Pemantauan memakai <b>pipeline pengolahan citra</b>. Model pra-latih COCO hanya untuk mengisi otomatis label dan sebagai pembanding. Setelah model latih sendiri diunggah, YOLO otomatis menjadi metode utama.";
       } catch (e) { $("yNama").textContent = "Tidak dapat dimuat"; }
     }
     $("keLabelKotak").onclick = () => { bukaTab("label"); document.querySelector('.segmen button[data-sub="subKotak"]').click(); };
@@ -1902,38 +2030,65 @@
     }
     $("unduhDataset").onclick = () => unduhFile("/api/yolo/dataset.zip", "dataset_parkir.zip", "pesanDataset");
     $("unduhModel").onclick = () => unduhFile("/api/yolo/model", "yolo.onnx", "pesanModel");
+    $("unduhMeta").onclick = () => unduhFile("/api/yolo/meta", "yolo_meta.json", "pesanModel");
     $("unggahModel").onchange = e => aman("pesanModel", async () => {
       const f = e.target.files[0]; if (!f) return;
       tulisPesan("pesanModel", `Mengunggah dan menguji ${f.name} (${(f.size / 1e6).toFixed(1)} MB)...`);
       const fd = new FormData(); fd.append("model", f);
-      try { await api("/api/yolo/model", { method: "POST", body: fd }); tulisPesan("pesanModel", "Model terpasang dan lolos uji.", "ok"); muatYolo(); }
+      try { await api("/api/yolo/model", { method: "POST", body: fd }); tulisPesan("pesanModel", "Model terpasang dan lolos uji.", "ok"); muatYolo(); versiTampil = null; perbarui(); }
       finally { e.target.value = ""; }
     });
 
     // ---------- pengaturan ----------
     const PARAM = [
-      ["Pipeline pengolahan citra (P0–P4)"],
-      ["ambang", "Ambang rasio tepi", "Sel dianggap terisi jika rasio piksel tepi di atas nilai ini (0–1)", 0.01],
+      ["Pipeline pengolahan citra"],
+      ["skenario_utama", "Skenario utama", "Dipakai di Pemantauan bila belum ada model YOLO latih sendiri", "pilih"],
       ["clahe_clip", "CLAHE clip limit", "Makin besar, kontras lokal makin kuat", 0.5],
       ["clahe_tile", "CLAHE tile grid", "Jumlah potongan per sisi gambar", 1],
-      ["d0", "Gaussian D0", "Cutoff low-pass; makin kecil, gambar makin halus", 5],
-      ["kernel_open", "Kernel opening", "Ukuran structuring element untuk membuang bintik", 1],
-      ["kernel_close", "Kernel closing", "Ukuran structuring element untuk menyatukan tepi motor", 1],
-      ["margin", "Margin sel", "Bagian tepi sel yang diabaikan (0–0.3)", 0.01],
-      ["YOLO (P5)"],
+      ["gaussian_d0", "Gaussian D0", "Cutoff low-pass; makin kecil, gambar makin halus", 5],
+      ["kernel_opening", "Kernel opening", "Ukuran structuring element untuk membuang bintik", 1],
+      ["kernel_closing", "Kernel closing", "Ukuran structuring element untuk menyatukan tepi motor", 1],
+      ["ambang_latar", "Ambang selisih latar (P6)", "0 = otomatis (Otsu), atau 1–255", 1],
+      ["Status zona"],
+      ["batas_penuh", "Batas penuh (%)", "Zona berstatus penuh bila terisi di atas nilai ini", 1],
+      ["batas_hampir", "Batas hampir penuh (%)", "Zona berstatus hampir penuh bila terisi di atas nilai ini", 1],
+      ["YOLO"],
       ["yolo_conf", "Skor minimal YOLO", "Kotak dengan skor di bawah ini diabaikan (0–1)", 0.05],
-      ["ambang_yolo", "Ambang cakupan sel", "Sel terisi jika bagian sel yang tertutup kotak motor di atas nilai ini (0–1)", 0.05],
     ];
     async function muatKonfig() {
       await aman("pesanKonfig", async () => {
         const k = await api("/api/konfig");
         $("formKonfig").innerHTML = PARAM.map(([id, nama, ket, step]) => nama === undefined ? `<div class="judul-grup">${esc(id)}</div>`
+          : step === "pilih" ? `<label for="k_${id}">${esc(nama)}</label><select id="k_${id}">${["P0", "P1", "P2", "P3", "P4", "P6"].map(s => `<option ${k[id] === s ? "selected" : ""}>${s}</option>`).join("")}</select><span class="meta kecil-form">${esc(ket)}</span>`
           : `<label for="k_${id}">${esc(nama)}</label><input type="number" id="k_${id}" step="${step}" value="${k[id]}"><span class="meta kecil-form">${esc(ket)}</span>`).join("");
       });
     }
     $("simpanKonfig").onclick = () => aman("pesanKonfig", async () => {
-      const isi = {}; PARAM.forEach(([id, nama]) => { if (nama !== undefined) isi[id] = parseFloat($("k_" + id).value); });
+      const isi = {}; PARAM.forEach(([id, nama, , step]) => { if (nama !== undefined) isi[id] = step === "pilih" ? $("k_" + id).value : parseFloat($("k_" + id).value); });
       await kirimJSON("/api/konfig", isi); tulisPesan("pesanKonfig", "Tersimpan dan foto terakhir diproses ulang.", "ok"); versiTampil = null; perbarui();
+    });
+    async function muatLatar() {
+      try {
+        const l = await api("/api/latar");
+        $("infoLatar").textContent = l.ada ? "diatur " + new Date(l.waktu).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) : "belum diatur";
+        $("fotoLatar").style.display = l.ada ? "block" : "none";
+        if (l.ada) $("fotoLatar").src = "/latar.jpg?t=" + Date.now();
+      } catch (e) { }
+    }
+    $("latarDariTerakhir").onclick = () => aman("pesanLatar", async () => {
+      if (!status || !status.hasil) { tulisPesan("pesanLatar", "Belum ada foto."); return; }
+      if (!confirm("Pastikan foto terakhir menunjukkan parkiran yang (hampir) kosong. Lanjutkan?")) return;
+      await kirimJSON("/api/latar", { file: status.hasil.file }); tulisPesan("pesanLatar", "Latar disimpan.", "ok"); muatLatar(); versiTampil = null; perbarui();
+    });
+    $("unggahLatar").onchange = e => aman("pesanLatar", async () => {
+      const f = e.target.files[0]; if (!f) return;
+      const fd = new FormData(); fd.append("foto", f);
+      try { await api("/api/latar", { method: "POST", body: fd }); tulisPesan("pesanLatar", "Latar disimpan.", "ok"); muatLatar(); versiTampil = null; perbarui(); }
+      finally { e.target.value = ""; }
+    });
+    $("hapusLatar").onclick = () => aman("pesanLatar", async () => {
+      if (!confirm("Hapus foto latar? Skenario P6 tidak bisa dihitung tanpa latar.")) return;
+      await api("/api/latar", { method: "DELETE" }); tulisPesan("pesanLatar", "Latar dihapus.", "ok"); muatLatar();
     });
     $("prosesLama").onclick = async () => {
       const f = $("pilihFotoLama").value; if (!f) return;
@@ -1943,266 +2098,26 @@
     $("unduhData").onclick = () => aman("pesanData", async () => {
       const d = await api("/api/ekspor");
       const unduh = (nama, isi) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(isi, null, 2)], { type: "application/json" })); a.download = nama; a.click(); };
-      unduh("grid.json", d.grid); unduh("konfig.json", d.konfig); unduh("label.json", d.label); unduh("kotak.json", d.kotak);
-      tulisPesan("pesanData", "4 file cadangan terunduh.", "ok");
+      unduh("zona.json", d.zona); unduh("konfig.json", d.konfig); unduh("label.json", d.label); unduh("kotak.json", d.kotak);
+      tulisPesan("pesanData", "4 file cadangan terunduh. Foto latar diunduh terpisah dari tombol di bawah foto latar.", "ok");
     });
     $("lupaKunci").onclick = () => { try { localStorage.removeItem("spv_kunci"); } catch (e) { } window._kunci = ""; tulisPesan("pesanData", "Kunci admin dihapus dari browser ini.", "ok"); };
 
+    // ---------- tombol jeda kamera ----------
+    (function () {
+      const tombol = document.createElement("button");
+      tombol.id = "btn-jeda-kamera"; tombol.className = "btn";
+      tombol.style.cssText = "position:fixed;bottom:16px;right:16px;z-index:50;box-shadow:0 2px 8px rgba(0,0,0,.2)";
+      document.body.appendChild(tombol);
+      let dijeda = false;
+      const tampil = () => { tombol.textContent = dijeda ? "▶ Lanjutkan kamera" : "⏸ Jeda kamera"; tombol.style.background = dijeda ? "var(--good)" : "var(--bad)"; tombol.style.color = "#fff"; };
+      async function cek() { try { dijeda = !!(await (await fetch("/api/kamera/jeda")).json()).jeda; tampil(); } catch (e) { } }
+      tombol.onclick = async () => { try { dijeda = !!(await kirimJSON("/api/kamera/jeda", { jeda: !dijeda })).jeda; tampil(); } catch (e) { alert("Gagal: " + e.message); } };
+      cek(); setInterval(cek, 10000);
+    })();
+
     perbarui();
     setInterval(perbarui, 5000);
-  </script>
-  <script>
-    (function () {
-      const tombol = document.createElement('button');
-      tombol.id = 'btn-jeda-kamera';
-      tombol.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:9999;padding:10px 16px;border-radius:8px;border:none;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.2);';
-      document.body.appendChild(tombol);
-
-      let dijeda = false;
-      function perbaruiTampilan() {
-        tombol.textContent = dijeda ? '▶ Lanjutkan Kamera' : '⏸ Stop Kamera';
-        tombol.style.background = dijeda ? '#16a34a' : '#dc2626';
-        tombol.style.color = '#ffffff';
-      }
-
-      async function cekStatus() {
-        try {
-          const r = await fetch('/api/kamera/jeda');
-          const d = await r.json();
-          dijeda = !!d.jeda;
-          perbaruiTampilan();
-        } catch (e) { }
-      }
-
-      tombol.onclick = async () => {
-        const kunci = localStorage.getItem('kunci_admin') || prompt('Masukkan KUNCI_ADMIN:') || '';
-        if (kunci) localStorage.setItem('kunci_admin', kunci);
-        const r = await fetch('/api/kamera/jeda', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Api-Key': kunci },
-          body: JSON.stringify({ jeda: !dijeda })
-        });
-        if (r.status === 401) {
-          localStorage.removeItem('kunci_admin');
-          alert('KUNCI_ADMIN salah.');
-          return;
-        }
-        const d = await r.json();
-        dijeda = !!d.jeda;
-        perbaruiTampilan();
-      };
-
-      cekStatus();
-      setInterval(cekStatus, 5000);
-    })();
-  </script>
-  <script>
-    (function () {
-      function pasangEditorMiring() {
-        // Cari kanvas utama di dalam halaman Atur Grid (yang di bawah judul "Zona dan grid virtual")
-        const semuaKanvas = Array.from(document.querySelectorAll('canvas')).filter(c => c.id !== 'kanvas-grid-miring');
-        const kanvasAsli = semuaKanvas.find(c => c.offsetWidth > 250 && c.offsetHeight > 150);
-        if (!kanvasAsli || document.getElementById('kanvas-grid-miring')) return;
-
-        const pembungkus = kanvasAsli.parentElement;
-        if (getComputedStyle(pembungkus).position === 'static') {
-          pembungkus.style.position = 'relative';
-        }
-
-        // Kotak kontrol & tombol di atas foto
-        const panel = document.createElement('div');
-        panel.id = 'panel-editor-miring';
-        panel.style.cssText = 'margin:10px 0;padding:10px 14px;background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;font-size:13px;color:#1e3a8a;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;';
-        panel.innerHTML = `
-      <div>
-        <b>Mode Geser & Kemiringan:</b>
-        <span id="status-mode-miring">Nonaktif (klik tombol di kanan untuk menggeser / memiringkan zona yang ada)</span>
-      </div>
-      <div style="display:flex;gap:8px;">
-        <button type="button" id="btn-toggle-miring" style="padding:7px 14px;background:#0284c7;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Aktifkan Geser & Kemiringan</button>
-        <button type="button" id="btn-simpan-miring" style="display:none;padding:7px 14px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Simpan Kemiringan</button>
-      </div>
-    `;
-        pembungkus.parentElement.insertBefore(panel, pembungkus);
-
-        const kanvas = document.createElement('canvas');
-        kanvas.id = 'kanvas-grid-miring';
-        kanvas.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;z-index:30;display:none;cursor:grab;';
-        pembungkus.appendChild(kanvas);
-
-        let aktif = false;
-        let dataGrid = { zona: [] };
-        let dragTarget = null;
-
-        function normTitik(z) {
-          if (Array.isArray(z.titik) && z.titik.length === 4) return z.titik;
-          const x = Number(z.x || 0), y = Number(z.y || 0), w = Number(z.w || 0.15), h = Number(z.h || 0.15);
-          z.titik = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
-          return z.titik;
-        }
-
-        function lerp(a, b, t) { return a + (b - a) * t; }
-        function bilinear(pts, u, v) {
-          const [tl, tr, br, bl] = pts;
-          return [
-            lerp(lerp(tl[0], tr[0], u), lerp(bl[0], br[0], u), v),
-            lerp(lerp(tl[1], tr[1], u), lerp(bl[1], br[1], u), v)
-          ];
-        }
-
-        function dalamPoligon(px, py, pts) {
-          let inside = false;
-          for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-            const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
-            if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-9) + xi)) {
-              inside = !inside;
-            }
-          }
-          return inside;
-        }
-
-        function gambarUlang() {
-          if (!aktif) return;
-          const W = kanvas.width = kanvasAsli.offsetWidth;
-          const H = kanvas.height = kanvasAsli.offsetHeight;
-          if (!W || !H) return;
-
-          const ctx = kanvas.getContext('2d');
-          ctx.clearRect(0, 0, W, H);
-
-          (dataGrid.zona || []).forEach((z) => {
-            const pts = normTitik(z).map(p => [p[0] * W, p[1] * H]);
-            const baris = Math.max(1, parseInt(z.baris || 1));
-            const kolom = Math.max(1, parseInt(z.kolom || 1));
-
-            ctx.fillStyle = 'rgba(37, 99, 235, 0.22)';
-            ctx.beginPath();
-            pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 1.6;
-            for (let r = 0; r <= baris; r++) {
-              const p1 = bilinear(pts, 0, r / baris);
-              const p2 = bilinear(pts, 1, r / baris);
-              ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
-            }
-            for (let c = 0; c <= kolom; c++) {
-              const p1 = bilinear(pts, c / kolom, 0);
-              const p2 = bilinear(pts, c / kolom, 1);
-              ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
-            }
-
-            // Label Zona
-            ctx.fillStyle = '#1d4ed8';
-            ctx.fillRect(pts[0][0], Math.max(0, pts[0][1] - 20), 56, 20);
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 11px sans-serif';
-            ctx.fillText('Zona ' + (z.nama || '?'), pts[0][0] + 5, Math.max(14, pts[0][1] - 6));
-
-            // 4 Titik sudut untuk mengatur kemiringan
-            pts.forEach((p) => {
-              ctx.beginPath();
-              ctx.arc(p[0], p[1], 7, 0, Math.PI * 2);
-              ctx.fillStyle = '#facc15';
-              ctx.fill();
-              ctx.lineWidth = 2;
-              ctx.strokeStyle = '#1e3a8a';
-              ctx.stroke();
-            });
-          });
-        }
-
-        const btnToggle = document.getElementById('btn-toggle-miring');
-        const btnSimpan = document.getElementById('btn-simpan-miring');
-        const teksStatus = document.getElementById('status-mode-miring');
-
-        btnToggle.onclick = async () => {
-          aktif = !aktif;
-          if (aktif) {
-            const r = await fetch('/api/grid');
-            dataGrid = await r.json();
-            kanvas.style.display = 'block';
-            btnSimpan.style.display = 'inline-block';
-            btnToggle.textContent = 'Tutup Mode Miring';
-            btnToggle.style.background = '#64748b';
-            teksStatus.textContent = 'Seret bagian tengah zona untuk menggeser, seret titik kuning di sudut untuk mengatur kemiringan.';
-            gambarUlang();
-          } else {
-            kanvas.style.display = 'none';
-            btnSimpan.style.display = 'none';
-            btnToggle.textContent = 'Aktifkan Geser & Kemiringan';
-            btnToggle.style.background = '#0284c7';
-            teksStatus.textContent = 'Nonaktif (klik tombol di kanan untuk menggeser / memiringkan zona yang ada)';
-          }
-        };
-
-        kanvas.onmousedown = (e) => {
-          const rect = kanvas.getBoundingClientRect();
-          const mx = e.clientX - rect.left, my = e.clientY - rect.top;
-          const W = kanvas.width, H = kanvas.height;
-
-          for (let i = dataGrid.zona.length - 1; i >= 0; i--) {
-            const pts = normTitik(dataGrid.zona[i]).map(p => [p[0] * W, p[1] * H]);
-            for (let s = 0; s < 4; s++) {
-              if (Math.hypot(mx - pts[s][0], my - pts[s][1]) <= 12) {
-                dragTarget = { zIdx: i, tipe: 'sudut', sIdx: s, startX: mx, startY: my, asalTitik: JSON.parse(JSON.stringify(dataGrid.zona[i].titik)) };
-                kanvas.style.cursor = 'crosshair';
-                return;
-              }
-            }
-            if (dalamPoligon(mx, my, pts)) {
-              dragTarget = { zIdx: i, tipe: 'geser', startX: mx, startY: my, asalTitik: JSON.parse(JSON.stringify(dataGrid.zona[i].titik)) };
-              kanvas.style.cursor = 'grabbing';
-              return;
-            }
-          }
-        };
-
-        window.addEventListener('mousemove', (e) => {
-          if (!dragTarget || !aktif) return;
-          const rect = kanvas.getBoundingClientRect();
-          const dx = (e.clientX - rect.left - dragTarget.startX) / kanvas.width;
-          const dy = (e.clientY - rect.top - dragTarget.startY) / kanvas.height;
-          const z = dataGrid.zona[dragTarget.zIdx];
-
-          if (dragTarget.tipe === 'sudut') {
-            const asal = dragTarget.asalTitik[dragTarget.sIdx];
-            z.titik[dragTarget.sIdx] = [Math.min(1, Math.max(0, asal[0] + dx)), Math.min(1, Math.max(0, asal[1] + dy))];
-          } else {
-            z.titik = dragTarget.asalTitik.map(p => [Math.min(1, Math.max(0, p[0] + dx)), Math.min(1, Math.max(0, p[1] + dy))]);
-          }
-          const xs = z.titik.map(p => p[0]), ys = z.titik.map(p => p[1]);
-          z.x = Math.min(...xs); z.y = Math.min(...ys);
-          z.w = Math.max(...xs) - z.x; z.h = Math.max(...ys) - z.y;
-          gambarUlang();
-        });
-
-        window.addEventListener('mouseup', () => {
-          if (dragTarget) { dragTarget = null; kanvas.style.cursor = 'grab'; }
-        });
-
-        btnSimpan.onclick = async () => {
-          const kunci = localStorage.getItem('kunci_admin') || prompt('Masukkan KUNCI_ADMIN:') || '';
-          if (kunci) localStorage.setItem('kunci_admin', kunci);
-          const r = await fetch('/api/grid', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Api-Key': kunci },
-            body: JSON.stringify(dataGrid)
-          });
-          if (r.ok) {
-            alert('Posisi & kemiringan grid berhasil disimpan!');
-          } else {
-            alert('Gagal menyimpan (pastikan KUNCI_ADMIN benar).');
-          }
-        };
-
-        window.addEventListener('resize', gambarUlang);
-      }
-
-      setInterval(pasangEditorMiring, 800);
-    })();
   </script>
 </body>
 

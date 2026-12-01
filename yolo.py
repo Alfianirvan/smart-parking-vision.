@@ -3,8 +3,8 @@ Deteksi motor dengan YOLO (format ONNX) memakai OpenCV DNN.
 
 Sengaja TANPA PyTorch/Ultralytics agar muat di server Render gratis (RAM 512 MB):
 OpenCV sudah terpasang untuk pipeline citra, jadi tidak ada dependensi baru.
-Dipakai sebagai skenario pembanding P5 di tab Evaluasi dan untuk mengisi
-otomatis label kotak. Pelatihan dilakukan di Google Colab (training/).
+Menghitung motor per zona. Bila model hasil latih sendiri terpasang, YOLO
+menjadi metode utama; model COCO hanya sebagai pembanding P5. Pelatihan dilakukan di Google Colab (training/).
 
 Model dicari di server/model/yolo.onnx:
   - model pra-latih COCO (80 kelas)  -> kelas motorcycle = id 3
@@ -145,22 +145,22 @@ def deteksi_cache(nama, img, conf):
     return _cache[kunci_cache]
 
 
-def cakupan_sel(sel, kotak, lebar, tinggi, margin=0.0):
-    """
-    Rasio luas tiap sel yang tertutup kotak motor (0-1).
-    Dipakai seperti 'rasio piksel tepi' pada P0-P4, sehingga ambangnya bisa disapu
-    dengan cara yang sama di evaluasi.
-    """
-    masker = np.zeros((int(tinggi), int(lebar)), np.uint8)
+def hitung_per_zona(kotak, zona, lebar, tinggi):
+    """Jumlah motor per zona: kotak dihitung bila titik tengahnya ada di dalam poligon zona."""
+    from pipeline import titik_dalam
+    out = {z["nama"]: 0 for z in zona}
     for x, y, w, h, *_ in kotak:
-        cv2.rectangle(masker, (int(x), int(y)), (int(x + w), int(y + h)), 1, -1)
-    rasio = []
-    for s in sel:
-        x0 = int(s["x"] + s["w"] * margin); x1 = int(s["x"] + s["w"] * (1 - margin))
-        y0 = int(s["y"] + s["h"] * margin); y1 = int(s["y"] + s["h"] * (1 - margin))
-        roi = masker[max(0, y0):max(0, y1), max(0, x0):max(0, x1)]
-        rasio.append(float(roi.mean()) if roi.size else 0.0)
-    return rasio
+        cx, cy = x + w / 2, y + h / 2
+        for z in zona:
+            if titik_dalam(z, cx, cy, lebar, tinggi):
+                out[z["nama"]] += 1
+                break
+    return out
+
+
+def kustom():
+    """True bila model yang terpasang adalah hasil latih sendiri (bukan COCO)."""
+    return info().get("sumber") == "kustom"
 
 
 def simpan_model(data, nama_asli=""):
