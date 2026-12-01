@@ -1,0 +1,12 @@
+{
+  "clahe_clip": 3.0,
+  "clahe_tile": 8,
+  "gaussian_d0": 60.0,
+  "kernel_opening": 3,
+  "kernel_closing": 15,
+  "ambang_latar": 0,
+  "skenario_utama": "P4",
+  "yolo_conf": 0.25,
+  "batas_penuh": 90,
+  "batas_hampir": 70
+}
