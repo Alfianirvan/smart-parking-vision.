@@ -37,6 +37,7 @@ KONFIG_BAWAAN = {
     "f_penuh": {s: 0.55 for s in SKENARIO},
     "skenario_utama": "P4",
     "yolo_conf": 0.25,
+    "ambang_kolom": 0.25,     # metode celah: kolom dianggap kosong bila terisi < 25%
     "batas_penuh": 90,
     "batas_hampir": 70,
 }
@@ -51,7 +52,7 @@ def gabung_konfig(k):
         a = ALIAS_KONFIG.get(a, a)
         if a == "f_penuh" and isinstance(b, dict):
             out["f_penuh"].update({s: float(v) for s, v in b.items() if s in SKENARIO})
-        elif a in out:
+        elif a in out or a == "_abaikan":
             out[a] = b
     return out
 
@@ -68,7 +69,9 @@ def rapikan_zona(daftar):
         pts = [[min(1.0, max(0.0, float(p[0]))), min(1.0, max(0.0, float(p[1])))] for p in titik]
         kap = max(1, min(500, int(z.get("kapasitas") or 1)))
         nama_ada.add(nama)
-        item = {"nama": nama, "kapasitas": kap, "titik": pts}
+        item = {"nama": nama, "kapasitas": kap, "titik": pts,
+                "metode": "celah" if z.get("metode") == "celah" else "area",
+                "arah": "v" if z.get("arah") == "v" else "h"}
         fz = z.get("f_penuh")
         if isinstance(fz, dict):
             fz = {s: round(min(1.0, max(0.02, float(v))), 3) for s, v in fz.items() if s in SKENARIO and v not in (None, "")}
@@ -96,14 +99,57 @@ def dari_grid_lama(g):
     return rapikan_zona(out)
 
 
+def rapikan_abaikan(daftar):
+    """Area abaikan: poligon tiang, pot, cone, dsb. yang tidak dihitung untuk zona mana pun."""
+    out = []
+    for a in daftar or []:
+        t = a.get("titik") if isinstance(a, dict) else a
+        if isinstance(t, list) and 3 <= len(t) <= 12:
+            out.append({"titik": [[min(1.0, max(0.0, float(x))), min(1.0, max(0.0, float(y)))] for x, y in t]})
+    return out[:30]
+
+
 def poligon_px(z, w, h):
     return np.array([[p[0] * w, p[1] * h] for p in z["titik"]], dtype=np.int32)
 
 
-def masker_zona(z, w, h):
+def masker_zona(z, w, h, abaikan=None):
     m = np.zeros((h, w), np.uint8)
     cv2.fillPoly(m, [poligon_px(z, w, h)], 255)
+    for a in abaikan or []:
+        cv2.fillPoly(m, [poligon_px(a, w, h)], 0)
     return m
+
+
+def profil_kolom(bw, m, arah="h"):
+    """Keterisian tiap kolom zona (deretan horizontal) atau tiap baris (deretan vertikal)."""
+    isi = (bw > 0) & (m > 0)
+    ax = 0 if arah == "h" else 1
+    luas = np.count_nonzero(m, axis=ax)
+    terisi = np.count_nonzero(isi, axis=ax)
+    sah = luas >= 3
+    return (terisi[sah] / luas[sah]).astype(np.float32)
+
+
+def sisa_celah(prof, kap, ambang):
+    """
+    Metode celah: jumlahkan lebar bagian kosong di sepanjang deretan lalu bagi lebar satu slot.
+    Sama seperti 'kalau motor dirapatkan, masih muat berapa motor lagi'.
+    Celah sempit (< 35% slot) di antara dua motor tidak dihitung.
+    """
+    if prof is None or not len(prof) or kap < 1:
+        return 0
+    slot = len(prof) / kap
+    kosong = prof < ambang
+    total, run = 0, 0
+    for k_ in list(kosong) + [False]:
+        if k_:
+            run += 1
+        else:
+            if run >= 0.35 * slot:
+                total += run
+            run = 0
+    return int(min(kap, np.floor(total / slot + 0.25)))
 
 
 def titik_dalam(z, x, y, w, h):
@@ -189,17 +235,25 @@ def f_zona(z, s, f_global):
     return float((z.get("f_penuh") or {}).get(s) or f_global)
 
 
-def hitung_zona(bw, zona, k, f_penuh, s=None):
+def hitung_zona(bw, zona, k, f_penuh, s=None, profil=False):
     h, w = bw.shape
     out = []
     for z in zona:
-        m = masker_zona(z, w, h)
+        m = masker_zona(z, w, h, k.get("_abaikan"))
         luas = int(np.count_nonzero(m))
         fr = float(np.count_nonzero(bw[m > 0])) / luas if luas else 0.0
         kap = z["kapasitas"]
-        perk = int(round(kap * min(1.0, fr / max(1e-3, f_zona(z, s, f_penuh) if s else f_penuh))))
-        out.append({"nama": z["nama"], "kapasitas": kap, "fraksi": round(fr, 4),
-                    "perkiraan": perk})
+        prof = profil_kolom(bw, m, z.get("arah", "h"))
+        if z.get("metode") == "celah":
+            sisa = sisa_celah(prof, kap, float(k.get("ambang_kolom", 0.25)))
+            perk = kap - sisa
+        else:
+            perk = int(round(kap * min(1.0, fr / max(1e-3, f_zona(z, s, f_penuh) if s else f_penuh))))
+        r = {"nama": z["nama"], "kapasitas": kap, "fraksi": round(fr, 4), "perkiraan": perk,
+             "metode": z.get("metode", "area")}
+        if profil:
+            r["profil"] = prof
+        out.append(r)
     return out
 
 
@@ -235,7 +289,7 @@ def semua_skenario(img, zona, k, ref=None):
     for s in SKENARIO:
         bw = masker_skenario(t, s, k)
         if bw is not None:
-            out[s] = {z["nama"]: z["fraksi"] for z in hitung_zona(bw, zona, k, 1.0)}
+            out[s] = {z["nama"]: (z["fraksi"], z["profil"]) for z in hitung_zona(bw, zona, k, 1.0, profil=True)}
     return out
 
 
@@ -243,7 +297,7 @@ def semua_skenario(img, zona, k, ref=None):
 WARNA = {"tersedia": (94, 160, 34), "hampir": (11, 158, 245), "penuh": (68, 68, 239)}
 
 
-def gambar_hasil(img, zona, hasil, masker=None, kotak=None):
+def gambar_hasil(img, zona, hasil, masker=None, kotak=None, abaikan=None):
     out = img.copy()
     h, w = img.shape[:2]
     s = max(1.0, w / 800)
@@ -253,11 +307,15 @@ def gambar_hasil(img, zona, hasil, masker=None, kotak=None):
         semua = np.zeros((h, w), np.uint8)
         for z in zona:
             cv2.fillPoly(semua, [poligon_px(z, w, h)], 255)
+        for a in abaikan or []:
+            cv2.fillPoly(semua, [poligon_px(a, w, h)], 0)
         campur = cv2.addWeighted(out, 0.65, lap, 0.35, 0)
         out[semua > 0] = campur[semua > 0]
     for b in kotak or []:
         x, y, bw_, bh = (int(v) for v in b[:4])
         cv2.rectangle(out, (x, y), (x + bw_, y + bh), (255, 120, 40), max(1, int(2 * s)))
+    for a in abaikan or []:
+        cv2.polylines(out, [poligon_px(a, w, h)], True, (160, 160, 160), max(1, int(2 * s)), cv2.LINE_AA)
     peta = {r["nama"]: r for r in hasil}
     for z in zona:
         r = peta.get(z["nama"])
@@ -307,6 +365,17 @@ def kalibrasi_f(baris, s):
     return terbaik
 
 
+def kalibrasi_ambang(baris, s):
+    """Cari ambang kolom kosong (metode celah) yang meminimalkan MAE pada data latih."""
+    terbaik, mae_min = 0.25, None
+    for a in np.arange(0.05, 0.61, 0.01):
+        e = [abs(b["kap"] - sisa_celah(b["profil"][s], b["kap"], a) - b["benar"]) for b in baris]
+        m = sum(e) / len(e)
+        if mae_min is None or m < mae_min - 1e-9:
+            terbaik, mae_min = round(float(a), 2), m
+    return terbaik
+
+
 def evaluasi(data, zona, k, ref=None):
     """
     data: list {nama, img, jumlah:{zona:n}, uji:bool}
@@ -321,14 +390,16 @@ def evaluasi(data, zona, k, ref=None):
         for zn, n in d["jumlah"].items():
             if zn in kap and n is not None:
                 baris.append({"foto": d["nama"], "zona": zn, "benar": int(n), "kap": kap[zn],
-                              "uji": bool(d.get("uji")), "fraksi": {s: fr[s][zn] for s in fr}})
+                              "uji": bool(d.get("uji")), "fraksi": {s: fr[s][zn][0] for s in fr},
+                              "profil": {s: fr[s][zn][1] for s in fr}})
     latih = [b for b in baris if not b["uji"]]
     uji = [b for b in baris if b["uji"]]
     terpisah = bool(latih and uji)
     if not terpisah:
         latih = uji = baris
     for b in baris:
-        b["dinilai"] = b in uji
+        b["dinilai"] = any(b is u for u in uji)
+    metode_z = {z["nama"]: z.get("metode", "area") for z in zona}
     hasil = {}
     for s in SKENARIO:
         if not baris or s not in baris[0]["fraksi"]:
@@ -343,14 +414,28 @@ def evaluasi(data, zona, k, ref=None):
             if len([b for b in bz if b["benar"] > 0]) >= 2:
                 f_per_zona[zn] = kalibrasi_f(bz, s)
         fz_kini = {z["nama"]: f_zona(z, s, f_kini) for z in zona}
-        pk = [perkiraan_dari_fraksi(b["fraksi"][s], b["kap"], fz_kini[b["zona"]]) for b in uji]
-        pb = [perkiraan_dari_fraksi(b["fraksi"][s], b["kap"], f_baru) for b in uji]
-        pz = [perkiraan_dari_fraksi(b["fraksi"][s], b["kap"], f_per_zona.get(b["zona"], f_baru)) for b in uji]
+        a_kini = float(k["ambang_kolom"])
+        a_baru = kalibrasi_ambang(latih, s)
+
+        def pred(b, f, amb, paksa=None):
+            m = paksa or metode_z[b["zona"]]
+            if m == "celah":
+                return b["kap"] - sisa_celah(b["profil"][s], b["kap"], amb)
+            return perkiraan_dari_fraksi(b["fraksi"][s], b["kap"], f)
+        pk = [pred(b, fz_kini[b["zona"]], a_kini) for b in uji]
+        pb = [pred(b, f_baru, a_baru) for b in uji]
+        pz = [pred(b, f_per_zona.get(b["zona"], f_baru), a_baru) for b in uji]
+        pa = [pred(b, f_per_zona.get(b["zona"], f_baru), a_baru, "area") for b in uji]
+        pc = [pred(b, 1.0, a_baru, "celah") for b in uji]
         bn = [b["benar"] for b in uji]
         kp = [b["kap"] for b in uji]
         hasil[s] = {"nama": NAMA_SKENARIO[s], "f_kini": f_kini, "f_kalibrasi": f_baru, "f_zona": f_per_zona,
+                    "ambang_kini": a_kini, "ambang_kalibrasi": a_baru,
                     "kini": _skor(pk, bn, kp, k), "kalibrasi": _skor(pb, bn, kp, k),
-                    "kalibrasi_zona": _skor(pz, bn, kp, k)}
+                    "kalibrasi_zona": _skor(pz, bn, kp, k),
+                    "semua_area": _skor(pa, bn, kp, k), "semua_celah": _skor(pc, bn, kp, k)}
+    for b in baris:
+        b.pop("profil", None)
     return {"skenario": hasil, "terpisah": terpisah, "jumlah_latih": len(latih),
             "jumlah_uji": len(uji), "baris": baris}
 

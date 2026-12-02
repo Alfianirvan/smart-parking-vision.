@@ -81,7 +81,18 @@ def tulis_json(path, isi):
 
 
 def konfig():
-    return pipeline.gabung_konfig(baca_json(KONFIG_FILE, {}))
+    k = pipeline.gabung_konfig(baca_json(KONFIG_FILE, {}))
+    k["_abaikan"] = abaikan()
+    return k
+
+
+def simpan_konfig(k):
+    tulis_json(KONFIG_FILE, {a: b for a, b in k.items() if not a.startswith("_")})
+
+
+def abaikan():
+    z = baca_json(ZONA_FILE, None)
+    return pipeline.rapikan_abaikan(z.get("abaikan")) if isinstance(z, dict) else []
 
 
 def zona():
@@ -166,7 +177,8 @@ def proses_foto(nama, catat=True):
             elif p.exists():
                 p.unlink()
         cv2.imwrite(str(HASIL_DIR / "hasil_terakhir.jpg"),
-                    pipeline.gambar_hasil(img, zn, r["zona"], r["masker"] if metode == "klasik" else None, kotak))
+                    pipeline.gambar_hasil(img, zn, r["zona"], r["masker"] if metode == "klasik" else None, kotak,
+                                         k.get("_abaikan")))
         waktu = waktu_dari_nama(nama)
         ringkas = {
             "file": nama,
@@ -350,7 +362,7 @@ def api_riwayat():
 
 @app.get("/api/zona")
 def api_zona_get():
-    return jsonify(zona=zona(), dari_grid_lama=not ZONA_FILE.exists() and GRID_FILE.exists())
+    return jsonify(zona=zona(), abaikan=abaikan(), dari_grid_lama=not ZONA_FILE.exists() and GRID_FILE.exists())
 
 
 @app.post("/api/zona")
@@ -360,9 +372,10 @@ def api_zona_set():
     zn = pipeline.rapikan_zona(isi.get("zona"))
     if isi.get("zona") and not zn:
         return jsonify(ok=False, pesan="Zona tidak valid (butuh nama unik, 3-12 titik, kapasitas)"), 400
-    tulis_json(ZONA_FILE, {"zona": zn})
+    ab = pipeline.rapikan_abaikan(isi.get("abaikan"))
+    tulis_json(ZONA_FILE, {"zona": zn, "abaikan": ab})
     proses_ulang_terakhir()
-    return jsonify(ok=True, zona=zn)
+    return jsonify(ok=True, zona=zn, abaikan=ab)
 
 
 @app.get("/api/konfig")
@@ -376,7 +389,7 @@ def api_konfig_set():
     isi = request.get_json(force=True) or {}
     k = konfig()
     angka = ("clahe_clip", "clahe_tile", "gaussian_d0", "kernel_opening", "kernel_closing",
-             "ambang_latar", "yolo_conf", "batas_penuh", "batas_hampir")
+             "ambang_latar", "yolo_conf", "batas_penuh", "batas_hampir", "ambang_kolom")
     try:
         for a in angka:
             if a in isi:
@@ -389,7 +402,7 @@ def api_konfig_set():
                     k["f_penuh"][s_] = min(1.0, max(0.02, float(v)))
     except (TypeError, ValueError):
         return jsonify(ok=False, pesan="Nilai parameter harus angka"), 400
-    tulis_json(KONFIG_FILE, k)
+    simpan_konfig(k)
     proses_ulang_terakhir()
     return jsonify(ok=True, konfig=k)
 
@@ -551,7 +564,9 @@ def api_kalibrasi():
             k["f_penuh"][s_] = min(1.0, max(0.02, float(v)))
     if isi.get("skenario_utama") in pipeline.SKENARIO:
         k["skenario_utama"] = isi["skenario_utama"]
-    tulis_json(KONFIG_FILE, k)
+    if isi.get("ambang_kolom") is not None:
+        k["ambang_kolom"] = min(0.9, max(0.01, float(isi["ambang_kolom"])))
+    simpan_konfig(k)
     # f_penuh per zona: {"f_zona": {"P4": {"A": 0.5, ...}}}; zona tanpa nilai memakai f global
     if isinstance(isi.get("f_zona"), dict):
         zn = zona()
@@ -565,7 +580,7 @@ def api_kalibrasi():
                 else:
                     fz.pop(s_, None)
                 z["f_penuh"] = fz
-        tulis_json(ZONA_FILE, {"zona": pipeline.rapikan_zona(zn)})
+        tulis_json(ZONA_FILE, {"zona": pipeline.rapikan_zona(zn), "abaikan": abaikan()})
     proses_ulang_terakhir()
     return jsonify(ok=True, konfig=k)
 
@@ -704,7 +719,7 @@ def api_info():
 
 @app.get("/api/ekspor")
 def api_ekspor():
-    return jsonify(zona={"zona": zona()}, konfig=konfig(), label=label_semua(), kotak=baca_json(KOTAK_FILE, {}))
+    return jsonify(zona={"zona": zona(), "abaikan": abaikan()}, konfig={a: b for a, b in konfig().items() if not a.startswith("_")}, label=label_semua(), kotak=baca_json(KOTAK_FILE, {}))
 
 
 @app.get("/foto/<path:nama>")

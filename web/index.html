@@ -1258,7 +1258,11 @@
             tekan <b>Selesai zona</b> untuk menutup poligon. Seret titik untuk merapikan. Kapasitas adalah jumlah motor
             saat zona benar-benar penuh. Bagian yang tertutup atap atau pohon jangan dimasukkan.</p>
           <div class="baris" style="margin-top:0">
-            <button class="btn garis" id="selesaiZona" disabled>Selesai zona</button>
+            <div class="segmen" style="margin:0" role="tablist" aria-label="Mode gambar">
+              <button class="aktif" id="modeGambarZona">Gambar zona</button>
+              <button id="modeGambarAbaikan">Gambar area abaikan</button>
+            </div>
+            <button class="btn garis" id="selesaiZona" disabled>Selesai</button>
             <button class="btn garis" id="batalTitik" disabled>Hapus titik terakhir</button>
             <span class="meta" id="modeZona">Mode: tambah zona baru</span>
           </div>
@@ -1269,6 +1273,8 @@
                 <tr>
                   <th>Zona</th>
                   <th class="angka">Kapasitas (motor)</th>
+                  <th>Metode</th>
+                  <th>Arah deretan</th>
                   <th class="angka" id="judulFZona">f penuh</th>
                   <th class="angka">Titik</th>
                   <th></th>
@@ -1277,6 +1283,11 @@
               <tbody id="tabelZona"></tbody>
             </table>
           </div>
+          <p class="kecil" style="margin:10px 0 0"><b>Metode luas area</b> mengubah persen area terisi menjadi jumlah motor.
+            <b>Metode celah</b> menjumlahkan lebar bagian kosong di sepanjang deretan lalu membaginya dengan lebar satu
+            slot, cocok untuk deretan motor berjajar dan motor yang hanya terlihat setengah. <b>Area abaikan</b> (abu-abu)
+            untuk tiang, pot, atau cone di dalam zona.</p>
+          <div class="baris" id="daftarAbaikan" style="margin-top:8px"></div>
           <div class="baris"><button class="btn" id="simpanGrid">Simpan zona</button><button class="btn bahaya"
               id="hapusGrid">Hapus semua zona</button><span class="pesan" id="pesanGrid"></span></div>
         </div>
@@ -1350,11 +1361,12 @@
                   <th class="angka">f penuh kalibrasi</th>
                   <th class="angka">MAE setelah kalibrasi</th>
                   <th class="angka">MAE f per zona</th>
+                  <th class="angka">MAE semua celah</th>
                 </tr>
               </thead>
               <tbody id="tabelEval">
                 <tr>
-                  <td colspan="8" class="meta">Klik <b>Hitung evaluasi</b> setelah ada foto berlabel jumlah motor.</td>
+                  <td colspan="9" class="meta">Klik <b>Hitung evaluasi</b> setelah ada foto berlabel jumlah motor.</td>
                 </tr>
               </tbody>
             </table>
@@ -1717,11 +1729,22 @@
 
     // ---------- atur zona (poligon) ----------
     const kg = $("kanvasGrid"), cg = kg.getContext("2d"); const imgGrid = new Image();
-    let zonaData = [], draf = [], seretTitik = null, zonaBerubah = false;
+    let zonaData = [], abaikanData = [], draf = [], seretTitik = null, zonaBerubah = false, modeAbaikan = false;
+    function setModeAbaikan(v) {
+      modeAbaikan = v; draf = [];
+      $("modeGambarZona").classList.toggle("aktif", !v); $("modeGambarAbaikan").classList.toggle("aktif", v);
+      gambarKanvasGrid();
+    }
+    $("modeGambarZona").onclick = () => setModeAbaikan(false);
+    $("modeGambarAbaikan").onclick = () => setModeAbaikan(true);
+    function daftarAbaikan() {
+      $("daftarAbaikan").innerHTML = abaikanData.length ? `<span class="meta">Area abaikan:</span>` + abaikanData.map((_, i) => `<button class="btn garis kecil" data-i="${i}">Hapus area ${i + 1}</button>`).join("") : "";
+      $("daftarAbaikan").querySelectorAll("button").forEach(b => b.onclick = () => { abaikanData.splice(+b.dataset.i, 1); zonaBerubah = true; gambarKanvasGrid(); daftarAbaikan(); });
+    }
     async function muatGrid() {
       await aman("pesanGrid", async () => {
         const r = await api("/api/zona");
-        zonaData = r.zona; draf = []; zonaBerubah = !!r.dari_grid_lama;
+        zonaData = r.zona; abaikanData = r.abaikan || []; draf = []; zonaBerubah = !!r.dari_grid_lama; daftarAbaikan();
         tulisPesan("pesanGrid", r.dari_grid_lama ? "Zona diubah otomatis dari grid lama (kapasitas = baris × kolom). Periksa lalu simpan." : "");
         if (!status || !status.hasil) { tulisPesan("pesanGrid", "Belum ada foto. Kirim foto dari ESP32-CAM atau unggah foto uji dulu."); tabelZona(); return; }
         imgGrid.onload = () => { kg.width = imgGrid.naturalWidth; kg.height = imgGrid.naturalHeight; gambarKanvasGrid(); };
@@ -1734,14 +1757,20 @@
       const W = kg.width, H = kg.height, s = skalaHuruf(kg);
       cg.drawImage(imgGrid, 0, 0);
       zonaData.forEach((z, i) => gambarZona(cg, z, i));
-      zonaData.forEach(z => z.titik.forEach(([x, y]) => { cg.fillStyle = "#fff"; cg.beginPath(); cg.arc(x * W, y * H, 5 * s, 0, 7); cg.fill(); cg.strokeStyle = "#111"; cg.lineWidth = 1.5 * s; cg.stroke(); }));
+      abaikanData.forEach((a, i) => {
+        cg.beginPath(); a.titik.forEach(([x, y], j) => j ? cg.lineTo(x * W, y * H) : cg.moveTo(x * W, y * H)); cg.closePath();
+        cg.fillStyle = "rgba(80,80,80,.55)"; cg.fill(); cg.strokeStyle = "#e5e7eb"; cg.lineWidth = 2 * s; cg.setLineDash([6 * s, 4 * s]); cg.stroke(); cg.setLineDash([]);
+        cg.fillStyle = "#fff"; cg.font = `600 ${Math.round(12 * s)}px DM Sans, sans-serif`; cg.fillText("abaikan " + (i + 1), a.titik[0][0] * W + 4 * s, a.titik[0][1] * H - 4 * s);
+      });
+      [...zonaData, ...abaikanData].forEach(z => z.titik.forEach(([x, y]) => { cg.fillStyle = "#fff"; cg.beginPath(); cg.arc(x * W, y * H, 5 * s, 0, 7); cg.fill(); cg.strokeStyle = "#111"; cg.lineWidth = 1.5 * s; cg.stroke(); }));
       if (draf.length) {
         cg.strokeStyle = "#facc15"; cg.lineWidth = 3 * s; cg.setLineDash([8 * s, 5 * s]);
         cg.beginPath(); draf.forEach(([x, y], j) => j ? cg.lineTo(x * W, y * H) : cg.moveTo(x * W, y * H)); cg.stroke(); cg.setLineDash([]);
         draf.forEach(([x, y], j) => { cg.fillStyle = j ? "#facc15" : "#ef4444"; cg.beginPath(); cg.arc(x * W, y * H, (j ? 5 : 8) * s, 0, 7); cg.fill(); });
       }
       $("selesaiZona").disabled = draf.length < 3; $("batalTitik").disabled = !draf.length;
-      $("modeZona").textContent = draf.length ? `Menggambar zona baru: ${draf.length} titik (klik titik merah untuk menutup)` : "Mode: tambah zona baru";
+      const jenis = modeAbaikan ? "area abaikan" : "zona";
+      $("modeZona").textContent = draf.length ? `Menggambar ${jenis} baru: ${draf.length} titik (klik titik merah untuk menutup)` : `Klik di foto untuk menambah ${jenis}`;
     }
     const skUtama = () => (status && status.konfig && status.konfig.skenario_utama) || "P4";
     const fGlobal = () => (status && status.konfig && status.konfig.f_penuh && status.konfig.f_penuh[skUtama()]) || 0.55;
@@ -1749,14 +1778,19 @@
       const tb = $("tabelZona"); tb.textContent = "";
       $("judulFZona").textContent = `f penuh (${skUtama()})`;
       $("infoZona").textContent = zonaData.length ? `${zonaData.length} zona · kapasitas total ${zonaData.reduce((a, z) => a + z.kapasitas, 0)} motor` : "";
-      if (!zonaData.length) { tb.innerHTML = '<tr><td colspan="5" class="meta">Belum ada zona. Klik di foto untuk mulai.</td></tr>'; return; }
+      if (!zonaData.length) { tb.innerHTML = '<tr><td colspan="7" class="meta">Belum ada zona. Klik di foto untuk mulai.</td></tr>'; return; }
       zonaData.forEach((z, i) => {
         const tr = tb.insertRow();
         tr.innerHTML = `<td><input type="text" value="${esc(z.nama)}" maxlength="20" style="width:110px" aria-label="Nama zona"></td>
           <td class="angka"><input type="number" min="1" max="500" value="${z.kapasitas}" style="width:90px" aria-label="Kapasitas"></td>
+          <td><select aria-label="Metode zona"><option value="area" ${z.metode !== "celah" ? "selected" : ""}>Luas area</option><option value="celah" ${z.metode === "celah" ? "selected" : ""}>Celah</option></select></td>
+          <td><select aria-label="Arah deretan"><option value="h" ${z.arah !== "v" ? "selected" : ""}>Mendatar</option><option value="v" ${z.arah === "v" ? "selected" : ""}>Tegak</option></select></td>
           <td class="angka"><input type="number" min="0.02" max="1" step="0.01" value="${(z.f_penuh || {})[skUtama()] ?? ""}" placeholder="${fGlobal()}" style="width:80px" aria-label="f penuh zona"></td>
           <td class="angka">${z.titik.length}</td><td class="angka"><button class="btn bahaya kecil">Hapus</button></td>`;
         const [n, k, f] = tr.querySelectorAll("input");
+        const [sm, sa] = tr.querySelectorAll("select");
+        sm.onchange = () => { z.metode = sm.value; zonaBerubah = true; };
+        sa.onchange = () => { z.arah = sa.value; zonaBerubah = true; };
         f.onchange = () => { z.f_penuh = { ...(z.f_penuh || {}) }; if (f.value === "") delete z.f_penuh[skUtama()]; else z.f_penuh[skUtama()] = Math.min(1, Math.max(0.02, parseFloat(f.value))); zonaBerubah = true; };
         n.onchange = () => { z.nama = n.value.trim() || z.nama; zonaBerubah = true; gambarKanvasGrid(); };
         k.onchange = () => { z.kapasitas = Math.max(1, parseInt(k.value) || 1); zonaBerubah = true; gambarKanvasGrid(); tabelZona(); };
@@ -1764,14 +1798,19 @@
       });
     }
     function titikDekat(px, py) {
-      const W = kg.width, H = kg.height, r = 14 * skalaHuruf(kg);
-      for (let i = 0; i < zonaData.length; i++) for (let j = 0; j < zonaData[i].titik.length; j++) {
-        const [x, y] = zonaData[i].titik[j]; if (Math.hypot(x * W - px, y * H - py) < r) return [i, j];
+      const W = kg.width, H = kg.height, r = 14 * skalaHuruf(kg), semua = [...zonaData, ...abaikanData];
+      for (let i = 0; i < semua.length; i++) for (let j = 0; j < semua[i].titik.length; j++) {
+        const [x, y] = semua[i].titik[j]; if (Math.hypot(x * W - px, y * H - py) < r) return [semua[i], j];
       }
       return null;
     }
     function tutupDraf() {
       if (draf.length < 3) return;
+      if (modeAbaikan) {
+        abaikanData.push({ titik: draf.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)]) });
+        draf = []; zonaBerubah = true; gambarKanvasGrid(); daftarAbaikan();
+        tulisPesan("pesanGrid", "Area abaikan ditambahkan (belum disimpan)."); return;
+      }
       const ada = new Set(zonaData.map(z => z.nama));
       let saran = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").find(c => !ada.has(c)) || String(zonaData.length + 1);
       const nama = (prompt("Nama zona:", saran) || "").trim();
@@ -1779,7 +1818,7 @@
       if (ada.has(nama)) { alert("Nama zona sudah dipakai."); return; }
       const kap = parseInt(prompt(`Kapasitas zona ${nama} (jumlah motor saat penuh):`, "10"));
       if (!(kap > 0)) return;
-      zonaData.push({ nama, kapasitas: kap, titik: draf.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)]) });
+      zonaData.push({ nama, kapasitas: kap, metode: "area", arah: "h", titik: draf.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)]) });
       draf = []; zonaBerubah = true; gambarKanvasGrid(); tabelZona();
       tulisPesan("pesanGrid", `Zona ${nama} ditambahkan (belum disimpan).`);
     }
@@ -1794,11 +1833,11 @@
     });
     kg.addEventListener("pointermove", e => {
       if (!seretTitik) return;
-      const [px, py] = posisi(e, kg), [i, j] = seretTitik;
-      zonaData[i].titik[j] = [Math.min(1, Math.max(0, px / kg.width)), Math.min(1, Math.max(0, py / kg.height))];
+      const [px, py] = posisi(e, kg), [obj, j] = seretTitik;
+      obj.titik[j] = [Math.min(1, Math.max(0, px / kg.width)), Math.min(1, Math.max(0, py / kg.height))];
       zonaBerubah = true; gambarKanvasGrid();
     });
-    kg.addEventListener("pointerup", () => { if (seretTitik) { seretTitik = null; zonaData.forEach(z => z.titik = z.titik.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)])); } });
+    kg.addEventListener("pointerup", () => { if (seretTitik) { seretTitik = null; [...zonaData, ...abaikanData].forEach(z => z.titik = z.titik.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)])); } });
     $("selesaiZona").onclick = tutupDraf;
     $("batalTitik").onclick = () => { draf.pop(); gambarKanvasGrid(); };
     document.addEventListener("keydown", e => {
@@ -1809,11 +1848,11 @@
     });
     $("simpanGrid").onclick = () => aman("pesanGrid", async () => {
       if (draf.length) { tulisPesan("pesanGrid", "Selesaikan atau batalkan zona yang sedang digambar dulu.", "galat"); return; }
-      const r = await kirimJSON("/api/zona", { zona: zonaData });
-      zonaData = r.zona; zonaBerubah = false; tabelZona(); gambarKanvasGrid();
+      const r = await kirimJSON("/api/zona", { zona: zonaData, abaikan: abaikanData });
+      zonaData = r.zona; abaikanData = r.abaikan; zonaBerubah = false; tabelZona(); gambarKanvasGrid(); daftarAbaikan();
       tulisPesan("pesanGrid", `Tersimpan (${zonaData.length} zona). Foto terakhir diproses ulang.`, "ok"); versiTampil = null; perbarui();
     });
-    $("hapusGrid").onclick = () => { if (confirm("Hapus semua zona? (baru berlaku setelah disimpan)")) { zonaData = []; draf = []; zonaBerubah = true; gambarKanvasGrid(); tabelZona(); } };
+    $("hapusGrid").onclick = () => { if (confirm("Hapus semua zona? (baru berlaku setelah disimpan)")) { zonaData = []; abaikanData = []; draf = []; zonaBerubah = true; gambarKanvasGrid(); tabelZona(); daftarAbaikan(); } };
 
     // ---------- label: pilih foto ----------
     let fotoLabel = null, subAktif = "subSel";
@@ -1834,9 +1873,9 @@
     }
     $("fotoSebelum").onclick = () => geserFoto(-1);
     $("fotoSesudah").onclick = () => geserFoto(1);
-    document.querySelectorAll(".segmen button").forEach(b => b.onclick = () => {
+    document.querySelectorAll("#label .segmen button").forEach(b => b.onclick = () => {
       subAktif = b.dataset.sub;
-      document.querySelectorAll(".segmen button").forEach(x => { x.classList.toggle("aktif", x === b); x.setAttribute("aria-selected", x === b); });
+      document.querySelectorAll("#label .segmen button").forEach(x => { x.classList.toggle("aktif", x === b); x.setAttribute("aria-selected", x === b); });
       document.querySelectorAll(".sub").forEach(s => s.classList.toggle("aktif", s.id === subAktif));
       bukaFoto($("pilihFoto").value);
     });
@@ -1995,7 +2034,8 @@
           const kol = [[`<b>${k}</b>` + (utama ? ' <span class="lencana good">utama</span>' : "")], [esc(h.nama)],
           [h.kini.mae, 1], [h.kini.akurasi_status + "%", 1], [h.kini.galat_total_persen == null ? "-" : h.kini.galat_total_persen + "%", 1],
           [h.f_kalibrasi == null ? "-" : `${h.f_kini} → ${h.f_kalibrasi}`, 1], [h.kalibrasi ? `<b>${h.kalibrasi.mae}</b>` : `<b>${h.kini.mae}</b>`, 1],
-          [h.kalibrasi_zona ? `<b>${h.kalibrasi_zona.mae}</b>` + (Object.keys(h.f_zona || {}).length ? `<div class="meta">${Object.entries(h.f_zona).map(([a, b]) => a + "=" + b).join(" ")}</div>` : "") : "-", 1]];
+          [h.kalibrasi_zona ? `<b>${h.kalibrasi_zona.mae}</b>` + (Object.keys(h.f_zona || {}).length ? `<div class="meta">${Object.entries(h.f_zona).map(([a, b]) => a + "=" + b).join(" ")}</div>` : "") : "-", 1],
+          [h.semua_celah ? `${h.semua_celah.mae}<div class="meta">ambang ${h.ambang_kalibrasi}</div>` : "-", 1]];
           kol.forEach(([isi, angka]) => { const c = tr.insertCell(); c.innerHTML = isi; if (angka) c.className = "angka"; });
         });
         $("pakaiKalibrasi").disabled = false;
@@ -2003,13 +2043,13 @@
     });
     $("pakaiKalibrasi").onclick = () => aman("pesanKalibrasi", async () => {
       if (!hasilEval) return;
-      const f = {}, fz = {}; let best = null, maeMin = Infinity;
+      const f = {}, fz = {}, amb = {}; let best = null, maeMin = Infinity;
       Object.entries(hasilEval.skenario).forEach(([k, h]) => {
-        if (!h || !h.kalibrasi) return; f[k] = h.f_kalibrasi; fz[k] = h.f_zona || {};
+        if (!h || !h.kalibrasi) return; f[k] = h.f_kalibrasi; fz[k] = h.f_zona || {}; amb[k] = h.ambang_kalibrasi;
         const m = (h.kalibrasi_zona || h.kalibrasi).mae;
         if (m < maeMin) { maeMin = m; best = k; }
       });
-      await kirimJSON("/api/kalibrasi", { f_penuh: f, f_zona: fz, skenario_utama: best });
+      await kirimJSON("/api/kalibrasi", { f_penuh: f, f_zona: fz, skenario_utama: best, ambang_kolom: amb[best] });
       tulisPesan("pesanKalibrasi", `Tersimpan. Skenario klasik utama sekarang ${best}.` + (hasilEval.metode_utama === "yolo" ? " (Pemantauan tetap memakai YOLO latih sendiri.)" : ""), "ok");
       versiTampil = null; perbarui();
     });
@@ -2028,7 +2068,7 @@
           : "Pemantauan memakai <b>pipeline pengolahan citra</b>. Model pra-latih COCO hanya untuk mengisi otomatis label dan sebagai pembanding. Setelah model latih sendiri diunggah, YOLO otomatis menjadi metode utama.";
       } catch (e) { $("yNama").textContent = "Tidak dapat dimuat"; }
     }
-    $("keLabelKotak").onclick = () => { bukaTab("label"); document.querySelector('.segmen button[data-sub="subKotak"]').click(); };
+    $("keLabelKotak").onclick = () => { bukaTab("label"); document.querySelector('#label .segmen button[data-sub="subKotak"]').click(); };
     async function unduhFile(url, namaBawaan, idPesan) {
       await aman(idPesan, async () => {
         tulisPesan(idPesan, "Menyiapkan...");
@@ -2064,6 +2104,7 @@
       ["f_P0", "f penuh P0", "Dipakai zona yang belum punya f sendiri", 0.01],
       ["f_P1", "f penuh P1", "", 0.01], ["f_P2", "f penuh P2", "", 0.01], ["f_P3", "f penuh P3", "", 0.01],
       ["f_P4", "f penuh P4", "", 0.01], ["f_P6", "f penuh P6", "", 0.01],
+      ["ambang_kolom", "Ambang kolom kosong (metode celah)", "Kolom dianggap kosong bila terisi di bawah nilai ini (0–1)", 0.01],
       ["Status zona"],
       ["batas_penuh", "Batas penuh (%)", "Zona berstatus penuh bila terisi di atas nilai ini", 1],
       ["batas_hampir", "Batas hampir penuh (%)", "Zona berstatus hampir penuh bila terisi di atas nilai ini", 1],
